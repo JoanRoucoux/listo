@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: listo-api
+  mvc:
+    problemdetails:
+      enabled: true
+  docker:
+    compose:
+      file: ../compose.yaml
+      lifecycle-management: start-only
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      otlp:
+        enabled: false
+
+logging:
+  expect-correlation-id: true
+  structured:
+    json:
+      stacktrace:
+        root: first
+        max-length: 8192

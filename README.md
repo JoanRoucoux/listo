@@ -37,7 +37,7 @@ Each runnable module has its own image, built from the repository root: `docker 
 
 There is no way to sign in yet: apart from `/actuator/health`, a read answers 401 and a write 403.
 
-Merging to `main` deploys to `https://listo.joanroucoux.fr`: images on GHCR, migration, API, then a dated release (`.github/workflows/deploy.yml`, `compose.prod.yaml`, `deploy/deploy.sh`, `listo.caddy`). The server's `/srv/listo/.env` holds `LISTO_DOMAIN`, `POSTGRES_PASSWORD`, `TAG` and `WEB_TAG`; the last two are rewritten by each deploy.
+Merging to `main` deploys to `https://listo.joanroucoux.fr`: images on GHCR, migration, API, then a dated release (`.github/workflows/deploy.yml`, `compose.prod.yaml`, `deploy/deploy.sh`, `listo.caddy`). The server's `/srv/listo/.env` holds `LISTO_DOMAIN`, `POSTGRES_PASSWORD`, `LISTO_FOUNDER_TOKEN` (the first member enters at `/i#<token>`), `TAG` and `WEB_TAG`; the last two are rewritten by each deploy.
 
 The packaged `application.yml` holds no local value, so an application fails at startup when a variable is unset. Local runs take the datasource from Docker Compose.
 

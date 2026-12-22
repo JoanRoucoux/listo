@@ -37,12 +37,9 @@ Each runnable module has its own image, built from the repository root: `docker 
 
 There is no way to sign in yet: apart from `/actuator/health`, a read answers 401 and a write 403.
 
-The packaged `application.yml` holds no local value, so an application fails at startup when production leaves a variable unset. Production sets:
+Merging to `main` deploys to `https://listo.joanroucoux.fr`: images on GHCR, migration, API, then a dated release (`.github/workflows/deploy.yml`, `compose.prod.yaml`, `deploy/deploy.sh`, `listo.caddy`). The server's `/srv/listo/.env` holds `LISTO_DOMAIN`, `POSTGRES_PASSWORD`, `TAG` and `WEB_TAG`; the last two are rewritten by each deploy.
 
-- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` for the api
-- `LIQUIBASE_USERNAME` and `LIQUIBASE_PASSWORD` for the schema image, plus `LIQUIBASE_URL` when the database is not at `jdbc:postgresql://postgres:5432/app`
-
-Local runs take the datasource from Docker Compose.
+The packaged `application.yml` holds no local value, so an application fails at startup when a variable is unset. Local runs take the datasource from Docker Compose.
 
 ## Project structure
 

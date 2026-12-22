@@ -1,0 +1,82 @@
+package com.roucoux.listo.application.controller;
+
+import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
+import com.roucoux.listo.domain.model.ItemChange;
+import com.roucoux.listo.domain.port.in.FindMemberUseCase;
+import com.roucoux.listo.generated.api.ListApi;
+import com.roucoux.listo.generated.model.ItemAddition;
+import com.roucoux.listo.generated.model.ItemQuantity;
+import com.roucoux.listo.generated.model.ItemTaken;
+import com.roucoux.listo.generated.model.ListChange;
+import com.roucoux.listo.generated.model.ListCompletion;
+import com.roucoux.listo.generated.model.ShoppingList;
+import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+class ListController implements ListApi {
+
+    private final FindMemberUseCase members;
+    private final ShoppingListTransaction lists;
+    private final ShoppingListRestMapper mapper;
+
+    ListController(FindMemberUseCase members, ShoppingListTransaction lists, ShoppingListRestMapper mapper) {
+        this.members = members;
+        this.lists = lists;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public ResponseEntity<ShoppingList> getList() {
+        return ResponseEntity.ok(mapper.toList(lists.list(memberId())));
+    }
+
+    @Override
+    public ResponseEntity<ListChange> addItem(ItemAddition addition) {
+        if ((addition.getArticleId() == null) == (addition.getArticle() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exactly one of articleId and article");
+        }
+        UUID memberId = memberId();
+        ItemChange change = addition.getArticleId() != null
+                ? lists.add(memberId, addition.getMutationId(), addition.getArticleId(), addition.getQuantity())
+                : lists.add(
+                        memberId,
+                        addition.getMutationId(),
+                        mapper.toNewArticle(addition.getArticle()),
+                        addition.getQuantity());
+        return changed(change);
+    }
+
+    @Override
+    public ResponseEntity<ListChange> changeItem(UUID itemId, ItemQuantity quantity) {
+        return changed(lists.change(memberId(), itemId, quantity.getQuantity()));
+    }
+
+    @Override
+    public ResponseEntity<ListChange> removeItem(UUID itemId) {
+        return changed(lists.remove(memberId(), itemId));
+    }
+
+    @Override
+    public ResponseEntity<ListChange> takeItem(UUID itemId, ItemTaken taken) {
+        return changed(lists.take(memberId(), itemId, taken.getTaken()));
+    }
+
+    @Override
+    public ResponseEntity<ShoppingList> finishList(ListCompletion completion) {
+        return ResponseEntity.ok(mapper.toList(lists.finish(
+                memberId(), completion.getListId(), Bodies.withoutNull(completion.getForgottenItemIds()))));
+    }
+
+    private UUID memberId() {
+        return CurrentMember.of(members).id();
+    }
+
+    private ResponseEntity<ListChange> changed(ItemChange change) {
+        return ResponseEntity.ok(mapper.toChange(change));
+    }
+}

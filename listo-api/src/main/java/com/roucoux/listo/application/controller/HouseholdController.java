@@ -41,7 +41,7 @@ class HouseholdController implements HouseholdApi {
                         CurrentMember.of(members).id(),
                         creation.getName(),
                         creation.getStoreName(),
-                        mapper.toAisles(creation.getAisles()))));
+                        mapper.toAisles(Bodies.withoutNull(creation.getAisles())))));
     }
 
     @Override

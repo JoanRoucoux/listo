@@ -3,7 +3,9 @@ package com.roucoux.listo.it;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
@@ -56,6 +58,14 @@ final class Browser {
 
     MockHttpServletResponse post_(String path, String json) throws Exception {
         return send(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    MockHttpServletResponse put_(String path, String json) throws Exception {
+        return send(put(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    MockHttpServletResponse patch_(String path, String json) throws Exception {
+        return send(patch(path).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     MockHttpServletResponse delete_(String path) throws Exception {

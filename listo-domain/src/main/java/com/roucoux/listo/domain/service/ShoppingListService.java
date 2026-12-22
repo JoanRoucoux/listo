@@ -1,0 +1,236 @@
+package com.roucoux.listo.domain.service;
+
+import com.roucoux.listo.domain.exception.business.ArticleExistsException;
+import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
+import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
+import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ItemChange;
+import com.roucoux.listo.domain.model.ListContent;
+import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.ListLine;
+import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.ShoppingList;
+import com.roucoux.listo.domain.model.Store;
+import com.roucoux.listo.domain.port.in.AddItemUseCase;
+import com.roucoux.listo.domain.port.in.ChangeItemUseCase;
+import com.roucoux.listo.domain.port.in.FinishListUseCase;
+import com.roucoux.listo.domain.port.in.GetListUseCase;
+import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
+import com.roucoux.listo.domain.port.in.TakeItemUseCase;
+import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
+import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+
+public class ShoppingListService
+        implements GetListUseCase,
+                AddItemUseCase,
+                ChangeItemUseCase,
+                RemoveItemUseCase,
+                TakeItemUseCase,
+                FinishListUseCase {
+
+    private static final Duration MUTATIONS_KEPT = Duration.ofDays(30);
+
+    private final MemberRepositoryPort members;
+    private final HouseholdRepositoryPort households;
+    private final ArticleRepositoryPort articles;
+    private final ShoppingListRepositoryPort lists;
+    private final Clock clock;
+
+    public ShoppingListService(
+            MemberRepositoryPort members,
+            HouseholdRepositoryPort households,
+            ArticleRepositoryPort articles,
+            ShoppingListRepositoryPort lists,
+            Clock clock) {
+        this.members = members;
+        this.households = households;
+        this.articles = articles;
+        this.lists = lists;
+        this.clock = clock;
+    }
+
+    @Override
+    public ListContent list(UUID memberId) {
+        UUID householdId = Memberships.householdOf(members, memberId);
+        Store store = households.findStoreOf(householdId).orElseThrow();
+        return content(householdId, lists.findActive(store.id()));
+    }
+
+    @Override
+    public ItemChange add(UUID memberId, UUID mutationId, UUID articleId, int quantity) {
+        return add(
+                memberId,
+                mutationId,
+                householdId -> articles.findArticle(householdId, articleId).orElseThrow(ArticleNotFoundException::new),
+                quantity);
+    }
+
+    @Override
+    public ItemChange add(UUID memberId, UUID mutationId, NewArticle article, int quantity) {
+        return add(memberId, mutationId, householdId -> newArticle(householdId, article), quantity);
+    }
+
+    @Override
+    public ItemChange change(UUID memberId, UUID itemId, int quantity) {
+        return update(memberId, itemId, item -> item.withQuantity(quantity));
+    }
+
+    @Override
+    public ItemChange take(UUID memberId, UUID itemId, boolean taken) {
+        return update(memberId, itemId, item -> {
+            if (taken == item.isTaken()) {
+                return item;
+            }
+            return taken ? item.takenBy(memberId, clock.instant()) : item.putBack();
+        });
+    }
+
+    @Override
+    public ItemChange remove(UUID memberId, UUID itemId) {
+        Active active = lock(memberId);
+        Optional<ListItem> found = active.item(item -> item.id().equals(itemId));
+        if (found.isEmpty()) {
+            return new ItemChange(active.list(), null);
+        }
+        lists.deleteItem(itemId);
+        active.items().remove(found.get());
+        return new ItemChange(changed(active), null);
+    }
+
+    @Override
+    public ListContent finish(UUID memberId, UUID listId, Set<UUID> forgottenItemIds) {
+        Active active = lock(memberId);
+        ShoppingList list = active.list();
+        if (!list.id().equals(listId)) {
+            return content(active.householdId(), list);
+        }
+        Instant now = clock.instant();
+        lists.save(list.finished(now));
+        ShoppingList next = ShoppingList.open(list.storeId(), now);
+        lists.save(next);
+        active.items().stream()
+                .filter(item -> !item.isTaken() && !forgottenItemIds.contains(item.id()))
+                .forEach(item -> lists.save(item.movedTo(next.id())));
+        lists.deleteMutationsBefore(active.householdId(), now.minus(MUTATIONS_KEPT));
+        return content(active.householdId(), next);
+    }
+
+    private ItemChange add(UUID memberId, UUID mutationId, Function<UUID, Article> wanted, int quantity) {
+        Active active = lock(memberId);
+        UUID householdId = active.householdId();
+        Optional<UUID> applied = lists.findMutatedArticle(householdId, mutationId);
+        if (applied.isPresent()) {
+            return current(active, applied.get());
+        }
+        Article article = wanted.apply(householdId).used(quantity);
+        articles.save(article);
+        Instant now = clock.instant();
+        Optional<ListItem> existing = active.item(item -> item.articleId().equals(article.id()));
+        ListItem item = existing.map(found -> found.addedAgain(quantity, memberId, now))
+                .orElseGet(() -> ListItem.create(active.list().id(), article.id(), quantity, memberId, now));
+        lists.saveMutation(householdId, mutationId, article.id(), now);
+        ShoppingList list = active.list();
+        if (!existing.equals(Optional.of(item))) {
+            lists.save(item);
+            existing.ifPresent(active.items()::remove);
+            active.items().add(item);
+            list = changed(active);
+        }
+        return new ItemChange(list, line(householdId, item, article));
+    }
+
+    private ItemChange update(UUID memberId, UUID itemId, UnaryOperator<ListItem> change) {
+        Active active = lock(memberId);
+        ListItem item = active.item(candidate -> candidate.id().equals(itemId)).orElseThrow(ItemNotFoundException::new);
+        ListItem updated = change.apply(item);
+        ShoppingList list = active.list();
+        if (!updated.equals(item)) {
+            lists.save(updated);
+            active.items().remove(item);
+            active.items().add(updated);
+            list = changed(active);
+        }
+        return new ItemChange(list, line(active.householdId(), updated, articleOf(active.householdId(), updated)));
+    }
+
+    private ItemChange current(Active active, UUID articleId) {
+        ListLine line = active.item(item -> item.articleId().equals(articleId))
+                .map(item -> line(active.householdId(), item, articleOf(active.householdId(), item)))
+                .orElse(null);
+        return new ItemChange(active.list(), line);
+    }
+
+    private Article newArticle(UUID householdId, NewArticle wanted) {
+        Article article = Article.create(householdId, wanted);
+        if (articles.hasArticleNamed(householdId, article.name())) {
+            throw new ArticleExistsException();
+        }
+        return article;
+    }
+
+    private Active lock(UUID memberId) {
+        UUID householdId = Memberships.householdOf(members, memberId);
+        Store store = households.lockStoreOf(householdId).orElseThrow();
+        ShoppingList list = lists.findActive(store.id());
+        return new Active(householdId, list, new ArrayList<>(lists.findItems(list.id())));
+    }
+
+    private ShoppingList changed(Active active) {
+        ShoppingList list = active.list().changed(active.items().stream().anyMatch(ListItem::isTaken), clock.instant());
+        lists.save(list);
+        return list;
+    }
+
+    private Article articleOf(UUID householdId, ListItem item) {
+        return articles.findArticle(householdId, item.articleId()).orElseThrow();
+    }
+
+    private ListLine line(UUID householdId, ListItem item, Article article) {
+        Map<UUID, Member> people = membersOf(householdId);
+        return new ListLine(item, article, people.get(item.addedBy()), people.get(item.takenBy()));
+    }
+
+    private ListContent content(UUID householdId, ShoppingList list) {
+        List<ListItem> items = lists.findItems(list.id());
+        Map<UUID, Article> known =
+                articles
+                        .findArticlesById(
+                                householdId,
+                                items.stream().map(ListItem::articleId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(Article::id, Function.identity()));
+        Map<UUID, Member> people = membersOf(householdId);
+        List<ListLine> lines = items.stream()
+                .map(item -> new ListLine(
+                        item, known.get(item.articleId()), people.get(item.addedBy()), people.get(item.takenBy())))
+                .toList();
+        return new ListContent(list, !lists.hasFinished(list.storeId()), lines);
+    }
+
+    private Map<UUID, Member> membersOf(UUID householdId) {
+        return members.findByHousehold(householdId).stream().collect(Collectors.toMap(Member::id, Function.identity()));
+    }
+
+    private record Active(UUID householdId, ShoppingList list, List<ListItem> items) {
+
+        Optional<ListItem> item(Predicate<ListItem> wanted) {
+            return items.stream().filter(wanted).findFirst();
+        }
+    }
+}

@@ -1,20 +1,29 @@
 package com.roucoux.listo.domain.service;
 
+import com.roucoux.listo.domain.model.Aisle;
+import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
+import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Passkey;
+import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Store;
+import com.roucoux.listo.domain.model.Unit;
+import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
+import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +33,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 final class InMemory
-        implements MemberRepositoryPort, InvitationRepositoryPort, HouseholdRepositoryPort, PasskeyRepositoryPort {
+        implements MemberRepositoryPort,
+                InvitationRepositoryPort,
+                HouseholdRepositoryPort,
+                PasskeyRepositoryPort,
+                ArticleRepositoryPort,
+                ShoppingListRepositoryPort {
 
     final Map<UUID, Member> members = new LinkedHashMap<>();
     final Map<UUID, Invitation> invitations = new LinkedHashMap<>();
@@ -33,6 +47,12 @@ final class InMemory
     final Map<String, List<Passkey>> passkeys = new LinkedHashMap<>();
     final List<String> forgotten = new ArrayList<>();
     final MovingClock clock = new MovingClock();
+    final Map<UUID, Article> articles = new LinkedHashMap<>();
+    final Map<UUID, ShoppingList> lists = new LinkedHashMap<>();
+    final Map<UUID, ListItem> items = new LinkedHashMap<>();
+    final Map<List<UUID>, Mutation> mutations = new LinkedHashMap<>();
+
+    record Mutation(UUID articleId, Instant appliedAt) {}
 
     void addPasskey(String username, String id) {
         passkeys.computeIfAbsent(username, key -> new ArrayList<>())
@@ -158,6 +178,111 @@ final class InMemory
     public void forgetUser(String username) {
         forgotten.add(username);
         passkeys.remove(username);
+    }
+
+    @Override
+    public Optional<Store> lockStoreOf(UUID householdId) {
+        return findStoreOf(householdId);
+    }
+
+    @Override
+    public void replaceAisles(UUID storeId, List<Aisle> aisles) {
+        Store store = stores.get(storeId);
+        stores.put(storeId, new Store(storeId, store.householdId(), store.name(), store.createdAt(), aisles));
+    }
+
+    @Override
+    public List<Article> findArticles(UUID householdId) {
+        return articles.values().stream()
+                .filter(article -> article.householdId().equals(householdId))
+                .sorted(Comparator.comparingInt(Article::uses)
+                        .reversed()
+                        .thenComparing(article -> ArticleName.fold(article.name())))
+                .toList();
+    }
+
+    @Override
+    public List<Article> findArticlesById(UUID householdId, Collection<UUID> ids) {
+        return findArticles(householdId).stream()
+                .filter(article -> ids.contains(article.id()))
+                .toList();
+    }
+
+    @Override
+    public Optional<Article> findArticle(UUID householdId, UUID id) {
+        return Optional.ofNullable(articles.get(id))
+                .filter(article -> article.householdId().equals(householdId));
+    }
+
+    @Override
+    public boolean hasArticleNamed(UUID householdId, String name) {
+        return findArticles(householdId).stream()
+                .anyMatch(article -> ArticleName.fold(article.name()).equals(ArticleName.fold(name)));
+    }
+
+    @Override
+    public void save(Article article) {
+        articles.put(article.id(), article);
+    }
+
+    @Override
+    public void copyStarterCatalogue(UUID householdId) {
+        save(new Article(UUID.randomUUID(), householdId, "Lait", Aisle.FRESH, Unit.VOLUME, null, 100, 1));
+    }
+
+    @Override
+    public ShoppingList findActive(UUID storeId) {
+        return lists.values().stream()
+                .filter(list -> list.storeId().equals(storeId) && list.finishedAt() == null)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Override
+    public boolean hasFinished(UUID storeId) {
+        return lists.values().stream().anyMatch(list -> list.storeId().equals(storeId) && list.finishedAt() != null);
+    }
+
+    @Override
+    public List<ListItem> findItems(UUID listId) {
+        return items.values().stream()
+                .filter(item -> item.listId().equals(listId))
+                .sorted(Comparator.comparing(ListItem::addedAt))
+                .toList();
+    }
+
+    @Override
+    public void save(ShoppingList list) {
+        lists.put(list.id(), list);
+    }
+
+    @Override
+    public void save(ListItem item) {
+        items.put(item.id(), item);
+    }
+
+    @Override
+    public void deleteItem(UUID itemId) {
+        items.remove(itemId);
+    }
+
+    @Override
+    public Optional<UUID> findMutatedArticle(UUID householdId, UUID mutationId) {
+        return Optional.ofNullable(mutations.get(List.of(householdId, mutationId)))
+                .map(Mutation::articleId);
+    }
+
+    @Override
+    public void saveMutation(UUID householdId, UUID mutationId, UUID articleId, Instant appliedAt) {
+        mutations.put(List.of(householdId, mutationId), new Mutation(articleId, appliedAt));
+    }
+
+    @Override
+    public void deleteMutationsBefore(UUID householdId, Instant limit) {
+        mutations
+                .entrySet()
+                .removeIf(entry -> entry.getKey().get(0).equals(householdId)
+                        && entry.getValue().appliedAt().isBefore(limit));
     }
 
     static final class MovingClock extends Clock {

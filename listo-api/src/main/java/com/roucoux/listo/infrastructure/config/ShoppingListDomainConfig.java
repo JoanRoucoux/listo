@@ -1,0 +1,30 @@
+package com.roucoux.listo.infrastructure.config;
+
+import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
+import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
+import com.roucoux.listo.domain.service.CatalogueService;
+import com.roucoux.listo.domain.service.ShoppingListService;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+class ShoppingListDomainConfig {
+
+    @Bean
+    CatalogueService catalogueService(MemberRepositoryPort members, ArticleRepositoryPort articles) {
+        return new CatalogueService(members, articles);
+    }
+
+    @Bean
+    ShoppingListService shoppingListService(
+            MemberRepositoryPort members,
+            HouseholdRepositoryPort households,
+            ArticleRepositoryPort articles,
+            ShoppingListRepositoryPort lists,
+            Clock clock) {
+        return new ShoppingListService(members, households, articles, lists, clock);
+    }
+}

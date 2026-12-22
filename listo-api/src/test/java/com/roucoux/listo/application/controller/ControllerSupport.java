@@ -5,26 +5,36 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 
 import com.roucoux.listo.application.mapper.AccountRestMapper;
+import com.roucoux.listo.application.mapper.CatalogueRestMapper;
 import com.roucoux.listo.application.mapper.EnrolmentRestMapper;
 import com.roucoux.listo.application.mapper.HouseholdRestMapper;
 import com.roucoux.listo.application.mapper.SessionRestMapper;
+import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
 import com.roucoux.listo.application.mapper.StoreRestMapper;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.RecoveryEntry;
+import com.roucoux.listo.domain.port.in.AddItemUseCase;
+import com.roucoux.listo.domain.port.in.ChangeItemUseCase;
 import com.roucoux.listo.domain.port.in.CompleteEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.CreateHouseholdUseCase;
 import com.roucoux.listo.domain.port.in.CreateInvitationUseCase;
 import com.roucoux.listo.domain.port.in.DeletePasskeyUseCase;
 import com.roucoux.listo.domain.port.in.DescribeSessionUseCase;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
+import com.roucoux.listo.domain.port.in.FinishListUseCase;
+import com.roucoux.listo.domain.port.in.GetListUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
+import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.domain.port.in.ListMembersUseCase;
 import com.roucoux.listo.domain.port.in.ListPasskeysUseCase;
+import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
 import com.roucoux.listo.domain.port.in.PreviewEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.RegisterPasskeyUseCase;
+import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
 import com.roucoux.listo.domain.port.in.ReplaceRecoveryCodeUseCase;
 import com.roucoux.listo.domain.port.in.StartEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.StartRecoveryUseCase;
+import com.roucoux.listo.domain.port.in.TakeItemUseCase;
 import com.roucoux.listo.infrastructure.auth.Authorities;
 import com.roucoux.listo.infrastructure.auth.EnrollingAuthentication;
 import com.roucoux.listo.infrastructure.auth.PasskeyAuthentication;
@@ -33,6 +43,7 @@ import com.roucoux.listo.infrastructure.config.SecurityConfig;
 import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
+import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -60,9 +71,12 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     AccountRestMapper.class,
     HouseholdRestMapper.class,
     StoreRestMapper.class,
+    ShoppingListRestMapper.class,
+    CatalogueRestMapper.class,
     EnrolmentTransaction.class,
     AccountTransaction.class,
-    HouseholdTransaction.class
+    HouseholdTransaction.class,
+    ShoppingListTransaction.class
 })
 abstract class ControllerSupport {
 
@@ -119,6 +133,30 @@ abstract class ControllerSupport {
 
     @MockitoBean
     GetStoreUseCase stores;
+
+    @MockitoBean
+    AddItemUseCase adding;
+
+    @MockitoBean
+    ChangeItemUseCase changing;
+
+    @MockitoBean
+    RemoveItemUseCase removing;
+
+    @MockitoBean
+    TakeItemUseCase taking;
+
+    @MockitoBean
+    FinishListUseCase finishing;
+
+    @MockitoBean
+    GetListUseCase reading;
+
+    @MockitoBean
+    ListArticlesUseCase articles;
+
+    @MockitoBean
+    OrderAislesUseCase ordering;
 
     @MockitoBean
     RegisterPasskeyUseCase registrations;

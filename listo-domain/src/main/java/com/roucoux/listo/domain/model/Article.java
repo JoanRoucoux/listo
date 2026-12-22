@@ -1,0 +1,26 @@
+package com.roucoux.listo.domain.model;
+
+import java.util.UUID;
+
+public record Article(
+        UUID id, UUID householdId, String name, Aisle aisle, Unit unit, String packWord, int usualQuantity, int uses) {
+
+    private static final String DEFAULT_PACK_WORD = "paquet";
+
+    public static Article create(UUID householdId, NewArticle wanted) {
+        String packWord = wanted.unit() == Unit.PACK ? DEFAULT_PACK_WORD : null;
+        return new Article(
+                UUID.randomUUID(),
+                householdId,
+                ArticleName.normalize(wanted.name()),
+                wanted.aisle(),
+                wanted.unit(),
+                packWord,
+                0,
+                0);
+    }
+
+    public Article used(int quantity) {
+        return new Article(id, householdId, name, aisle, unit, packWord, quantity, uses + 1);
+    }
+}

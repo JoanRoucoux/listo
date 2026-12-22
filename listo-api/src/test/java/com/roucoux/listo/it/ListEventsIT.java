@@ -3,6 +3,7 @@ package com.roucoux.listo.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -29,6 +30,9 @@ class ListEventsIT extends ApplicationSupport {
 
     @Autowired
     ShoppingListTransaction lists;
+
+    @Autowired
+    ListStreams listStreams;
 
     private final List<EventStream> streams = new ArrayList<>();
 
@@ -239,6 +243,30 @@ class ListEventsIT extends ApplicationSupport {
             assertThat(homeless.status()).isEqualTo(403);
             assertThat(homeless.header("Content-Type")).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         }
+    }
+
+    @Test
+    void logsTheSessionCheckOfARequestAndNotTheOneOfAStream(CapturedOutput output) throws Exception {
+        Person alex = founderWithHousehold("Alex");
+        EventStream events = stream(alex.browser());
+        UUID household = jdbc.sql("select household_id from member where username = 'Alex'")
+                .query(UUID.class)
+                .single();
+        long before = sessionChecksLogged(output);
+
+        listStreams.publish(household, "{}");
+        events.next();
+
+        assertThat(sessionChecksLogged(output)).isEqualTo(before);
+        alex.browser().get_("/list");
+        assertThat(sessionChecksLogged(output)).isEqualTo(before + 1);
+    }
+
+    private static long sessionChecksLogged(CapturedOutput output) {
+        return output.getAll()
+                .lines()
+                .filter(line -> line.contains("use case RegisterPasskey."))
+                .count();
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.roucoux.listo.infrastructure.live;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -68,18 +70,37 @@ public class ListStream {
         close();
     }
 
+    private List<String> nextBatch() throws InterruptedException {
+        List<String> batch = new ArrayList<>();
+        String message = queue.poll(pingInterval.toNanos(), TimeUnit.NANOSECONDS);
+        if (message != null) {
+            batch.add(message);
+            queue.drainTo(batch);
+        }
+        return batch;
+    }
+
+    private void send(List<String> batch) throws IOException {
+        if (batch.isEmpty()) {
+            channel.ping();
+            return;
+        }
+        for (String message : batch) {
+            if (closed) {
+                return;
+            }
+            channel.message(message);
+        }
+    }
+
     void write() {
         try {
             while (!closed) {
-                String message = queue.poll(pingInterval.toNanos(), TimeUnit.NANOSECONDS);
+                List<String> batch = nextBatch();
                 if (closed || !sessionOpen.getAsBoolean()) {
                     break;
                 }
-                if (message == null) {
-                    channel.ping();
-                } else {
-                    channel.message(message);
-                }
+                send(batch);
             }
         } catch (IOException broken) {
             gone = true;

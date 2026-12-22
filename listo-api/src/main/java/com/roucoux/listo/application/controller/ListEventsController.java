@@ -9,10 +9,15 @@ import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.live.SseChannel;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.List;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -30,6 +35,11 @@ class ListEventsController {
         this.members = members;
         this.streams = streams;
         this.sessions = sessions;
+    }
+
+    @RequestMapping(path = "/list/events", method = RequestMethod.HEAD)
+    ResponseEntity<Void> refuseHead() throws HttpRequestMethodNotSupportedException {
+        throw new HttpRequestMethodNotSupportedException(HttpMethod.HEAD.name(), List.of(HttpMethod.GET.name()));
     }
 
     @GetMapping("/list/events")

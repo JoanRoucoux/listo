@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -56,6 +57,16 @@ class ListEventsControllerTest extends ControllerSupport {
     void answersAMemberWithoutHouseholdAsTheListDoes() throws Exception {
         mockMvc.perform(get("/list/events").with(member()).accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verifyNoInteractions(listStreams);
+    }
+
+    @Test
+    void opensNoStreamForAHeadRequest() throws Exception {
+        mockMvc.perform(head("/list/events").with(housedMember()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string(HttpHeaders.ALLOW, "GET"))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
         verifyNoInteractions(listStreams);

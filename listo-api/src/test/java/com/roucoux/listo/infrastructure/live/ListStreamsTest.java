@@ -12,7 +12,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -207,6 +209,25 @@ class ListStreamsTest {
 
         assertThat(phone.isClosed()).isTrue();
         assertThat(phone.received).isEmpty();
+    }
+
+    @Test
+    void asksOnceForEverythingAlreadyQueued() throws Exception {
+        AtomicInteger checks = new AtomicInteger();
+        Phone phone = blocked();
+        open(household, alex, () -> checks.incrementAndGet() > 0, phone);
+        streams.publish(household, "first");
+        assertThat(phone.writing.await(2, TimeUnit.SECONDS)).isTrue();
+        List<String> queued = IntStream.range(0, 50).mapToObj(Integer::toString).toList();
+        queued.forEach(message -> streams.publish(household, message));
+
+        held.forEach(CountDownLatch::countDown);
+
+        assertThat(phone.next()).isEqualTo("first");
+        for (String message : queued) {
+            assertThat(phone.next()).isEqualTo(message);
+        }
+        assertThat(checks).hasValue(2);
     }
 
     @Test

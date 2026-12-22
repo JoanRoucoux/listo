@@ -3,7 +3,12 @@ package com.roucoux.listo.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roucoux.listo.Application;
+import com.roucoux.listo.infrastructure.live.ListStreams;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.webmvc.test.autoconfigure.SpringBootMockMvcBuilderCustomizer;
@@ -36,6 +41,36 @@ class ListStreamShutdownIT {
                 assertThat(Duration.ofNanos(System.nanoTime() - before)).isLessThan(Duration.ofSeconds(5));
                 open.endsWithoutAnotherMessage();
             }
+        }
+    }
+
+    @Test
+    void stopsBeforeDockerKillsItEvenWithABlockedStream() throws Exception {
+        try (ConfigurableApplicationContext application = start();
+                Socket silent = new Socket()) {
+            ApplicationSupport household = support(application);
+            ApplicationSupport.Person alex = household.founderWithHousehold("Alex");
+            int port = application.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+            silent.setReceiveBufferSize(4096);
+            silent.connect(new InetSocketAddress("localhost", port));
+            silent.getOutputStream()
+                    .write(("GET /list/events HTTP/1.1\r\nHost: localhost\r\nCookie: "
+                                    + alex.browser().cookieHeader() + "\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+            assertThat(new String(silent.getInputStream().readNBytes(12), StandardCharsets.US_ASCII))
+                    .isEqualTo("HTTP/1.1 200");
+            UUID id = household
+                    .jdbc
+                    .sql("select household_id from member where username = 'Alex'")
+                    .query(UUID.class)
+                    .single();
+            application.getBean(ListStreams.class).publish(id, "x".repeat(8 * 1024 * 1024));
+            Thread.sleep(1000);
+
+            long before = System.nanoTime();
+            application.close();
+
+            assertThat(Duration.ofNanos(System.nanoTime() - before)).isLessThan(Duration.ofSeconds(10));
         }
     }
 

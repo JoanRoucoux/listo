@@ -12,6 +12,8 @@ server:
 spring:
   application:
     name: listo-api
+  lifecycle:
+    timeout-per-shutdown-phase: 7s
   mvc:
     problemdetails:
       enabled: true

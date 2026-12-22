@@ -1,3 +1,14 @@
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: __Host-SESSION
+        secure: true
+        http-only: true
+        same-site: strict
+        max-age: 90d
+
 spring:
   application:
     name: listo-api
@@ -12,6 +23,21 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  session:
+    timeout: 15m
+    jdbc:
+      initialize-schema: never
+      cleanup-cron: "0 0 * * * *"
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  founder-token: ${LISTO_FOUNDER_TOKEN}
+  security:
+    session-lifetime: 90d
+  webauthn:
+    rp-id: ${LISTO_RP_ID}
+    allowed-origins: ${LISTO_ORIGIN}
 
 management:
   endpoints:

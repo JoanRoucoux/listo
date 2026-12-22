@@ -65,7 +65,10 @@ class ApplicationIT {
                 .returnResult()
                 .getResponseCookies();
 
-        assertThat(cookies).doesNotContainKey("JSESSIONID").containsKey("XSRF-TOKEN");
+        assertThat(cookies)
+                .doesNotContainKey("JSESSIONID")
+                .doesNotContainKey("__Host-SESSION")
+                .containsKey("XSRF-TOKEN");
         assertThat(cookies.getFirst("XSRF-TOKEN").isHttpOnly()).isFalse();
     }
 
@@ -75,6 +78,21 @@ class ApplicationIT {
                         .query(String.class)
                         .list())
                 .contains("spring_session", "spring_session_attributes");
+    }
+
+    @Test
+    void migratesThePasskeyAndHouseholdTables() {
+        assertThat(jdbc.sql("select table_name from information_schema.tables where table_schema = 'public'")
+                        .query(String.class)
+                        .list())
+                .contains(
+                        "user_entities",
+                        "user_credentials",
+                        "household",
+                        "member",
+                        "invitation",
+                        "store",
+                        "store_aisle");
     }
 
     @Test

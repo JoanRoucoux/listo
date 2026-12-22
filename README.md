@@ -10,7 +10,7 @@ There is no parent pom: the root `pom.xml` only aggregates, and every module is 
 | ---------------------------------------- | ----------------------------------------------------------- |
 | Spring Boot 4.2 / Java 25                | Application framework, Maven modules with wrapper           |
 | openapi-generator (contract-first)       | `listo-api/openapi/openapi.yaml` -> interfaces + DTOs  |
-| Spring Security                          | Everything but the health probe needs a signed-in user; no sign-in method yet |
+| Spring Security                          | Passkeys (WebAuthn) with a recovery code, sessions in PostgreSQL |
 | Micrometer Tracing + ECS JSON            | One log line per use case, trace ids; `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` in production |
 | Spring Data JPA + PostgreSQL             | Persistence adapter                                         |
 | Liquibase (`listo-schema`)         | Versioned changelogs, applied out-of-band; never by an app |
@@ -35,10 +35,11 @@ docker compose up -d --wait                          # starts PostgreSQL and app
 
 Each runnable module has its own image, built from the repository root: `docker build -f listo-api/Dockerfile .`.
 
-There is no way to sign in yet: apart from `/actuator/health`, a read answers 401 and a write 403.
+There is no password: the founder link creates the first member and its passkey, invitations bring the others in. Locally, with the web app on `:4200`, open `http://localhost:4200/i#local-founder-token`.
 
 The packaged `application.yml` holds no local value, so an application fails at startup when production leaves a variable unset. Production sets:
 
+- `LISTO_FOUNDER_TOKEN` (128 random bits), `LISTO_RP_ID` (the domain) and `LISTO_ORIGIN` (its `https://` origin) for the api
 - `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` for the api
 - `LIQUIBASE_USERNAME` and `LIQUIBASE_PASSWORD` for the schema image, plus `LIQUIBASE_URL` when the database is not at `jdbc:postgresql://postgres:5432/app`
 
@@ -50,14 +51,14 @@ Local runs take the datasource from Docker Compose.
 pom.xml                    Aggregator only: <modules>, no inheritance
 listo-domain/        model/, exception/ (business/ holds BusinessException + its subclasses,
                            technical/ holds TechnicalException + its), port/in/ (use cases),
-                           port/out/ (external providers, repositories), service/ (plain Java,
+                           port/out/ (repositories), service/ (plain Java,
                            ZERO dependencies: a Maven guarantee, not just a convention)
-listo-adapter/       outbound adapters (today: use case logging); depends on listo-domain
+listo-adapter/       outbound adapters (use case logging, JPA persistence); depends on listo-domain
 listo-api/           Spring Boot application: REST exposition
 |-- openapi/openapi.yaml   The REST contract (source of truth, edited first)
 |-- application/           controller/ (implements the generated interfaces), mapper/ (domain<->DTO,
 |                          one class per resource), exception/ (@RestControllerAdvice)
-|-- infrastructure/        config/ (SecurityConfig, one XxxDomainConfig per slice)
+|-- infrastructure/        config/ (SecurityConfig, one XxxDomainConfig per slice), auth/, transaction/
 `-- generated/             openapi build output (never edited, never committed)
 listo-schema/        Liquibase changelogs (db/changelog/): owns the schema, no Java code
 ```

@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,7 +62,8 @@ class StructuredLoggingIT {
 
     @Test
     void writesTheUseCaseLineAsEcsJsonWithATraceId(CapturedOutput output) throws Exception {
-        String traceHeader = mockMvc.perform(get("/test/greeting").with(user("alex")))
+        String traceHeader = mockMvc.perform(
+                        get("/test/greeting").with(user("alex").authorities(new SimpleGrantedAuthority("MEMBER"))))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

@@ -13,9 +13,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest
+@DirtiesContext
 class SecurityRulesTest extends ControllerSupport {
 
     @ParameterizedTest

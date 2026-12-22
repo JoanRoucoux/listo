@@ -12,19 +12,6 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${JWT_ISSUER_URI}
-          audiences: ${JWT_AUDIENCE}
-
-app:
-  client:
-    market-data:
-      base-url: ${MARKET_DATA_BASE_URL}
-      connect-timeout: 2s
-      read-timeout: 5s
 
 management:
   endpoints:

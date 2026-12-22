@@ -6,8 +6,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.roucoux.listo.domain.exception.business.UnknownInstrumentException;
-import com.roucoux.listo.domain.exception.technical.MarketDataUnavailableException;
+import com.roucoux.listo.domain.exception.business.BusinessException;
+import com.roucoux.listo.domain.exception.technical.TechnicalException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ class ApiExceptionHandlerTest {
     @Test
     void logsATechnicalFailureWithItsStack() {
         var problem = handler.handleTechnical(
-                new MarketDataUnavailableException("US0378331005", new RuntimeException("boom")));
+                new TechnicalException("dependency unavailable", new RuntimeException("boom")) {});
 
         assertThat(problem.getStatus()).isEqualTo(502);
         assertThat(appender.list).singleElement().satisfies(event -> {
@@ -46,7 +46,7 @@ class ApiExceptionHandlerTest {
 
     @Test
     void doesNotLogABusinessRefusal() {
-        handler.handleBusiness(new UnknownInstrumentException("US0378331005"));
+        handler.handleBusiness(new BusinessException("refused") {});
 
         assertThat(appender.list).isEmpty();
     }

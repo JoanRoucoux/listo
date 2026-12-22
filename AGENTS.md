@@ -104,3 +104,4 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - **A failed passkey registration has no handler in Spring Security**: `EnrolmentSessionGuard` turns it into a 400 problem.
 - **A request in flight on a session that another request ends can answer 500** if it then writes to it: Spring Session saves a deleted row.
 - **Spring Session inserts attributes without upsert** unless `PostgreSqlJdbcIndexedSessionRepositoryCustomizer` is declared: parallel requests of one session then answer 500.
+- **`csrf()` of Spring Security's test support replaces the CSRF token repository of the cached context for good**: an anonymous request then opens a session. A class that uses it with a bare `@WebMvcTest` carries `@DirtiesContext`, or `SecurityConfigTest` fails whenever it runs after it, which depends on the machine.

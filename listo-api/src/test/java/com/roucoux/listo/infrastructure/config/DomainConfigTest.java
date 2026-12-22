@@ -1,0 +1,51 @@
+package com.roucoux.listo.infrastructure.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+
+import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
+import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
+import java.security.SecureRandom;
+import org.junit.jupiter.api.Test;
+
+class DomainConfigTest {
+
+    private final MemberRepositoryPort members = mock();
+    private final InvitationRepositoryPort invitations = mock();
+    private final HouseholdRepositoryPort households = mock();
+    private final PasskeyRepositoryPort passkeys = mock();
+
+    @Test
+    void wiresTheDomainServices() {
+        TimeConfig time = new TimeConfig();
+        EnrolmentDomainConfig enrolment = new EnrolmentDomainConfig();
+        SessionDomainConfig session = new SessionDomainConfig();
+
+        assertThat(time.randomGenerator()).isInstanceOf(SecureRandom.class);
+        assertThat(enrolment.enrolmentService(
+                        members, invitations, households, passkeys, time.clock(), time.randomGenerator(), "token"))
+                .isNotNull();
+        assertThat(enrolment.recoveryService(members, time.randomGenerator())).isNotNull();
+        assertThat(enrolment.registrationService(members, passkeys)).isNotNull();
+        assertThat(session.memberService(members)).isNotNull();
+        assertThat(session.sessionService(members, households, invitations, passkeys))
+                .isNotNull();
+        assertThat(new AccountDomainConfig().passkeyService(members, passkeys)).isNotNull();
+        assertThat(new HouseholdDomainConfig()
+                        .householdService(members, households, invitations, time.clock(), time.randomGenerator()))
+                .isNotNull();
+    }
+
+    @Test
+    void refusesABlankFounderToken() {
+        TimeConfig time = new TimeConfig();
+
+        assertThatThrownBy(() -> new EnrolmentDomainConfig()
+                        .enrolmentService(
+                                members, invitations, households, passkeys, time.clock(), time.randomGenerator(), " "))
+                .isInstanceOf(IllegalStateException.class);
+    }
+}

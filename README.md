@@ -10,7 +10,7 @@ There is no parent pom: the root `pom.xml` only aggregates, and every module is 
 | ---------------------------------------- | ----------------------------------------------------------- |
 | Spring Boot 4.2 / Java 25                | Application framework, Maven modules with wrapper           |
 | openapi-generator (contract-first)       | `listo-api/openapi/openapi.yaml` -> interfaces + DTOs  |
-| Spring Security                          | Everything but the health probe needs a signed-in user; no sign-in method yet |
+| Spring Security                          | Passkeys (WebAuthn) with a recovery code, sessions in PostgreSQL |
 | Micrometer Tracing + ECS JSON            | One log line per use case, trace ids; `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` in production |
 | Spring Data JPA + PostgreSQL             | Persistence adapter                                         |
 | Liquibase (`listo-schema`)         | Versioned changelogs, applied out-of-band; never by an app |
@@ -35,7 +35,7 @@ docker compose up -d --wait                          # starts PostgreSQL and app
 
 Each runnable module has its own image, built from the repository root: `docker build -f listo-api/Dockerfile .`.
 
-There is no way to sign in yet: apart from `/actuator/health`, a read answers 401 and a write 403.
+There is no password: the founder link creates the first member and its passkey, invitations bring the others in. Locally, with the web app on `:4200`, open `http://localhost:4200/i#local-founder-token`.
 
 Merging to `main` deploys to `https://listo.joanroucoux.fr`: images on GHCR, migration, API, then a dated release (`.github/workflows/deploy.yml`, `compose.prod.yaml`, `deploy/deploy.sh`, `listo.caddy`). The server's `/srv/listo/.env` holds `LISTO_DOMAIN`, `POSTGRES_PASSWORD`, `LISTO_FOUNDER_TOKEN` (the first member enters at `/i#<token>`), `TAG` and `WEB_TAG`; the last two are rewritten by each deploy.
 
@@ -47,14 +47,14 @@ The packaged `application.yml` holds no local value, so an application fails at 
 pom.xml                    Aggregator only: <modules>, no inheritance
 listo-domain/        model/, exception/ (business/ holds BusinessException + its subclasses,
                            technical/ holds TechnicalException + its), port/in/ (use cases),
-                           port/out/ (external providers, repositories), service/ (plain Java,
+                           port/out/ (repositories), service/ (plain Java,
                            ZERO dependencies: a Maven guarantee, not just a convention)
-listo-adapter/       outbound adapters (today: use case logging); depends on listo-domain
+listo-adapter/       outbound adapters (use case logging, JPA persistence); depends on listo-domain
 listo-api/           Spring Boot application: REST exposition
 |-- openapi/openapi.yaml   The REST contract (source of truth, edited first)
 |-- application/           controller/ (implements the generated interfaces), mapper/ (domain<->DTO,
 |                          one class per resource), exception/ (@RestControllerAdvice)
-|-- infrastructure/        config/ (SecurityConfig, one XxxDomainConfig per slice)
+|-- infrastructure/        config/ (SecurityConfig, one XxxDomainConfig per slice), auth/, transaction/
 `-- generated/             openapi build output (never edited, never committed)
 listo-schema/        Liquibase changelogs (db/changelog/): owns the schema, no Java code
 ```

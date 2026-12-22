@@ -57,6 +57,14 @@
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-webauthn</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-session-jdbc</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
@@ -161,6 +169,7 @@
             <configuration>
               <inputSpec>${project.basedir}/openapi/openapi.yaml</inputSpec>
               <generatorName>spring</generatorName>
+              <templateDirectory>${project.basedir}/openapi/templates</templateDirectory>
               <apiPackage>com.roucoux.listo.generated.api</apiPackage>
               <modelPackage>com.roucoux.listo.generated.model</modelPackage>
               <generateApiTests>false</generateApiTests>
@@ -169,7 +178,8 @@
               <generateModelDocumentation>false</generateModelDocumentation>
               <configOptions>
                 <interfaceOnly>true</interfaceOnly>
-                <useSpringBoot3>true</useSpringBoot3>
+                <useSpringBoot4>true</useSpringBoot4>
+                <useJackson3>true</useJackson3>
                 <useTags>true</useTags>
                 <skipDefaultInterface>true</skipDefaultInterface>
                 <useResponseEntity>true</useResponseEntity>

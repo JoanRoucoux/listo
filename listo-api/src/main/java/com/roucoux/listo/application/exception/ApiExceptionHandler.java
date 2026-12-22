@@ -1,6 +1,9 @@
 package com.roucoux.listo.application.exception;
 
 import com.roucoux.listo.domain.exception.business.BusinessException;
+import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
+import com.roucoux.listo.domain.exception.business.InvalidNameException;
+import com.roucoux.listo.domain.exception.business.PasskeyNotFoundException;
 import com.roucoux.listo.domain.exception.technical.TechnicalException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -19,7 +22,27 @@ class ApiExceptionHandler {
         ProblemDetail problem =
                 ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
         problem.setTitle("Business rule violated");
+        if (exception.code() != null) {
+            problem.setProperty("code", exception.code());
+        }
         return problem;
+    }
+
+    @ExceptionHandler(InvalidNameException.class)
+    ProblemDetail handleInvalidName() {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+        problem.setTitle("Invalid name");
+        return problem;
+    }
+
+    @ExceptionHandler(PasskeyNotFoundException.class)
+    ProblemDetail handleUnknownPasskey() {
+        return ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(HouseholdMissingException.class)
+    ProblemDetail handleMissingHousehold() {
+        return ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(TechnicalException.class)

@@ -5,6 +5,7 @@ import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
 import com.roucoux.listo.domain.model.IssuedInvitation;
+import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Names;
@@ -19,6 +20,7 @@ import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
+import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
@@ -39,6 +41,7 @@ public class HouseholdService
     private final InvitationRepositoryPort invitations;
     private final ArticleRepositoryPort articles;
     private final ShoppingListRepositoryPort lists;
+    private final ListEventPort events;
     private final Clock clock;
     private final RandomGenerator random;
 
@@ -48,6 +51,7 @@ public class HouseholdService
             InvitationRepositoryPort invitations,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListEventPort events,
             Clock clock,
             RandomGenerator random) {
         this.members = members;
@@ -55,6 +59,7 @@ public class HouseholdService
         this.invitations = invitations;
         this.articles = articles;
         this.lists = lists;
+        this.events = events;
         this.clock = clock;
         this.random = random;
     }
@@ -99,14 +104,18 @@ public class HouseholdService
 
     @Override
     public Store order(UUID memberId, List<Aisle> aisles) {
-        Store store = households.lockStoreOf(householdOf(memberId)).orElseThrow();
+        Member author = Memberships.housedMember(members, memberId);
+        Store store = households.lockStoreOf(author.householdId()).orElseThrow();
         if (store.aisles().equals(aisles)) {
             return store;
         }
         households.replaceAisles(store.id(), aisles);
         ShoppingList list = lists.findActive(store.id());
         boolean anythingTaken = lists.findItems(list.id()).stream().anyMatch(ListItem::isTaken);
-        lists.save(list.changed(anythingTaken, clock.instant()));
+        ShoppingList changed = list.changed(anythingTaken, clock.instant());
+        lists.save(changed);
+        events.publish(
+                new ListEvent(ListEvent.Type.STORE_CHANGED, author.householdId(), changed, author, null, null, null));
         return new Store(store.id(), store.householdId(), store.name(), store.createdAt(), aisles);
     }
 

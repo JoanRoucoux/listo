@@ -5,6 +5,7 @@ import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
+import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Passkey;
@@ -14,6 +15,7 @@ import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
+import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
@@ -38,7 +40,8 @@ final class InMemory
                 HouseholdRepositoryPort,
                 PasskeyRepositoryPort,
                 ArticleRepositoryPort,
-                ShoppingListRepositoryPort {
+                ShoppingListRepositoryPort,
+                ListEventPort {
 
     final Map<UUID, Member> members = new LinkedHashMap<>();
     final Map<UUID, Invitation> invitations = new LinkedHashMap<>();
@@ -52,7 +55,14 @@ final class InMemory
     final Map<UUID, ListItem> items = new LinkedHashMap<>();
     final Map<List<UUID>, Mutation> mutations = new LinkedHashMap<>();
 
+    final List<ListEvent> events = new ArrayList<>();
+
     record Mutation(UUID articleId, Instant appliedAt) {}
+
+    @Override
+    public void publish(ListEvent event) {
+        events.add(event);
+    }
 
     void addPasskey(String username, String id) {
         passkeys.computeIfAbsent(username, key -> new ArrayList<>())

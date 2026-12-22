@@ -10,10 +10,14 @@ final class Memberships {
     private Memberships() {}
 
     static UUID householdOf(MemberRepositoryPort members, UUID memberId) {
+        return housedMember(members, memberId).householdId();
+    }
+
+    static Member housedMember(MemberRepositoryPort members, UUID memberId) {
         Member member = members.findById(memberId).orElseThrow();
         if (member.householdId() == null) {
             throw new HouseholdMissingException();
         }
-        return member.householdId();
+        return member;
     }
 }

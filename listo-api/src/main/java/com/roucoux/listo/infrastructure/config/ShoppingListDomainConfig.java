@@ -2,6 +2,7 @@ package com.roucoux.listo.infrastructure.config;
 
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import com.roucoux.listo.domain.service.CatalogueService;
@@ -24,7 +25,8 @@ class ShoppingListDomainConfig {
             HouseholdRepositoryPort households,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListEventPort events,
             Clock clock) {
-        return new ShoppingListService(members, households, articles, lists, clock);
+        return new ShoppingListService(members, households, articles, lists, events, clock);
     }
 }

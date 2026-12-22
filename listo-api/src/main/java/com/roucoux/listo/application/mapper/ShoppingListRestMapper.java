@@ -4,6 +4,7 @@ import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ItemChange;
 import com.roucoux.listo.domain.model.ListContent;
+import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListLine;
 import com.roucoux.listo.domain.model.Member;
@@ -44,6 +45,22 @@ public class ShoppingListRestMapper {
         if (change.line() != null) {
             dto.setItem(toItem(change.line()));
         }
+        return dto;
+    }
+
+    public com.roucoux.listo.generated.model.ListEvent toEvent(ListEvent event) {
+        var dto = new com.roucoux.listo.generated.model.ListEvent(
+                com.roucoux.listo.generated.model.ListEvent.TypeEnum.fromValue(
+                        event.type().code()),
+                event.list().id(),
+                event.list().revision(),
+                toAuthor(event.author()));
+        dto.setStartedAt(toDateTime(event.list().startedAt()));
+        if (event.line() != null) {
+            dto.setItem(toItem(event.line()));
+        }
+        dto.setItemId(event.itemId());
+        dto.setMutationId(event.mutationId());
         return dto;
     }
 

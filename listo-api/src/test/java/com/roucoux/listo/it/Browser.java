@@ -44,6 +44,10 @@ final class Browser {
         return response;
     }
 
+    String cookieHeader() {
+        return session == null ? "" : session.getName() + "=" + session.getValue();
+    }
+
     boolean hasSessionCookie() {
         return session != null;
     }

@@ -113,6 +113,21 @@ class ListIT extends ApplicationSupport {
     }
 
     @Test
+    void seesNoNewArticleInInvisibleCharacters() throws Exception {
+        Person alex = founderWithHousehold("Alex");
+
+        var twin = alex.browser()
+                .post_("/list/items", newAddition(UUID.randomUUID(), "La\u00adit\u200b", "fresh", "volume", 100));
+        var nameless =
+                alex.browser().post_("/list/items", newAddition(UUID.randomUUID(), "\u0301", "fresh", "piece", 1));
+
+        assertThat(twin.getStatus()).isEqualTo(422);
+        assertThat(Browser.<String>read(twin, "$.code")).isEqualTo("article-exists");
+        assertThat(nameless.getStatus()).isEqualTo(400);
+        assertThat(revision(alex)).isZero();
+    }
+
+    @Test
     void replacesTheAisleOrderAndTellsTheList() throws Exception {
         Person alex = founderWithHousehold("Alex");
 

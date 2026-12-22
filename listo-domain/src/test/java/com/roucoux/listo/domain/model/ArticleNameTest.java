@@ -7,6 +7,7 @@ import com.roucoux.listo.domain.exception.business.InvalidNameException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ArticleNameTest {
 
@@ -41,6 +42,19 @@ class ArticleNameTest {
         assertThat(ArticleName.normalize("  crémant   d’Alsace ")).isEqualTo("Crémant d’Alsace");
         assertThat(ArticleName.normalize("œufs")).isEqualTo("Œufs");
         assertThat(ArticleName.normalize("BN")).isEqualTo("BN");
+    }
+
+    @Test
+    void ignoresAndRemovesTheInvisibleFormattingCharacters() {
+        assertThat(ArticleName.fold("La\u00adit\u200b")).isEqualTo("lait");
+        assertThat(ArticleName.fold("creme \u200b entiere")).isEqualTo("creme entiere");
+        assertThat(ArticleName.normalize("\u200bla\u00adit \u2060 frais\u200b")).isEqualTo("Lait frais");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\u0301", "\ufe0f", "\u0301 \u200b"})
+    void refusesANameThatFoldsToNothing(String name) {
+        assertThatThrownBy(() -> ArticleName.normalize(name)).isInstanceOf(InvalidNameException.class);
     }
 
     @Test

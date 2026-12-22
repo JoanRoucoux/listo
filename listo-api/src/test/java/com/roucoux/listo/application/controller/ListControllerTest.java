@@ -213,7 +213,11 @@ class ListControllerTest extends ControllerSupport {
                 "PATCH|/list/items/00000000-0000-0000-0000-000000000002|{\"quantity\":0}",
                 "PATCH|/list/items/nope|{\"quantity\":1}",
                 "PUT|/list/items/00000000-0000-0000-0000-000000000002/taken|{}",
-                "POST|/list/completion|{\"forgottenItemIds\":[]}"
+                "POST|/list/completion|{\"forgottenItemIds\":[]}",
+                "POST|/list/completion|{\"listId\":\"00000000-0000-0000-0000-000000000001\","
+                        + "\"forgottenItemIds\":[null]}",
+                "POST|/list/completion|{\"listId\":\"00000000-0000-0000-0000-000000000001\","
+                        + "\"forgottenItemIds\":[\"\"]}"
             })
     void refusesARequestThatIsNotValid(String method, String path, String body) throws Exception {
         send(member(), method, path, body).andExpect(status().isBadRequest());

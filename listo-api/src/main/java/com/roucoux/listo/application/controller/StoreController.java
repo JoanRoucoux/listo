@@ -7,11 +7,8 @@ import com.roucoux.listo.generated.api.StoreApi;
 import com.roucoux.listo.generated.model.Store;
 import com.roucoux.listo.generated.model.StoreAisles;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
-import java.util.Objects;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class StoreController implements StoreApi {
@@ -40,10 +37,7 @@ class StoreController implements StoreApi {
 
     @Override
     public ResponseEntity<Store> orderAisles(StoreAisles order) {
-        if (order.getAisles().stream().anyMatch(Objects::isNull)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An aisle cannot be null");
-        }
-        return ResponseEntity.ok(
-                mapper.toStore(households.order(CurrentMember.of(members).id(), mapper.toAisles(order.getAisles()))));
+        return ResponseEntity.ok(mapper.toStore(households.order(
+                CurrentMember.of(members).id(), mapper.toAisles(Bodies.withoutNull(order.getAisles())))));
     }
 }

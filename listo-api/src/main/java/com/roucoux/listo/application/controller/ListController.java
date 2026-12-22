@@ -68,8 +68,8 @@ class ListController implements ListApi {
 
     @Override
     public ResponseEntity<ShoppingList> finishList(ListCompletion completion) {
-        return ResponseEntity.ok(
-                mapper.toList(lists.finish(memberId(), completion.getListId(), completion.getForgottenItemIds())));
+        return ResponseEntity.ok(mapper.toList(lists.finish(
+                memberId(), completion.getListId(), Bodies.withoutNull(completion.getForgottenItemIds()))));
     }
 
     private UUID memberId() {

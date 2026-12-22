@@ -164,6 +164,30 @@ class ListConcurrencyIT extends ApplicationSupport {
         }
     }
 
+    @Test
+    void ordersTheAislesOfTheNextListWhenTheyAreMovedDuringACompletion() throws Exception {
+        household();
+        add(alex, "Lait", 100);
+        AtomicReference<Future<?>> ordering = new AtomicReference<>();
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            doAnswer(Race.during(
+                            () -> sam.browser().put_("/store/aisles", "{\"aisles\":[\"fresh\",\"bakery\"]}"),
+                            ordering,
+                            thread))
+                    .when(lists)
+                    .deleteMutationsBefore(any(), any());
+
+            var finished = alex.browser().post_("/list/completion", completion(listId(alex)));
+
+            assertThat(finished.getStatus()).isEqualTo(200);
+            var ordered = (MockHttpServletResponse) ordering.get().get(30, TimeUnit.SECONDS);
+            assertThat(ordered.getStatus()).isEqualTo(200);
+            assertThat(listId(alex)).isEqualTo(Browser.<String>read(finished, "$.id"));
+            assertThat(revision(alex)).isEqualTo(1);
+            assertOneActiveList();
+        }
+    }
+
     private MockHttpServletResponse whileFinishing(
             String listId, java.util.concurrent.Callable<MockHttpServletResponse> meanwhile, String... forgotten)
             throws Exception {

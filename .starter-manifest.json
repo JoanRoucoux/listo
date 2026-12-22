@@ -1,0 +1,17 @@
+{
+  "starter": "java-starter",
+  "template": "https://github.com/JoanRoucoux/java-starter.git",
+  "ref": null,
+  "modules": [
+    "api",
+    "domain",
+    "adapter",
+    "schema"
+  ],
+  "tokens": {
+    "appName": "listo",
+    "title": "Listo",
+    "basePackage": "com.roucoux.listo"
+  },
+  "generatedAt": "2026-12-22T11:11:46.164Z"
+}

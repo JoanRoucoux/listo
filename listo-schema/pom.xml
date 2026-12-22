@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath />
+  </parent>
+
+  <groupId>com.roucoux.listo</groupId>
+  <artifactId>listo-schema</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+  <name>listo-schema</name>
+  <description>Liquibase changelogs: schema ownership lives here, applied out-of-band (ops/pipeline), never by a running application. Depended on at test scope only, by the integration tests of the application modules.</description>
+
+  <properties>
+    <java.version>25</java.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
+    <liquibase.url>jdbc:postgresql://localhost:5432/app</liquibase.url>
+    <liquibase.username>app</liquibase.username>
+    <liquibase.password>app</liquibase.password>
+  </properties>
+
+  <profiles>
+    <profile>
+      <id>password-from-environment</id>
+      <activation>
+        <property>
+          <name>env.LIQUIBASE_PASSWORD</name>
+        </property>
+      </activation>
+      <properties>
+        <liquibase.password>${env.LIQUIBASE_PASSWORD}</liquibase.password>
+      </properties>
+    </profile>
+  </profiles>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.liquibase</groupId>
+        <artifactId>liquibase-maven-plugin</artifactId>
+        <version>${liquibase.version}</version>
+        <configuration>
+          <changeLogFile>src/main/resources/db/changelog/changelog-master.xml</changeLogFile>
+          <url>${liquibase.url}</url>
+          <username>${liquibase.username}</username>
+          <password>${liquibase.password}</password>
+        </configuration>
+        <dependencies>
+          <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+          </dependency>
+        </dependencies>
+      </plugin>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless-maven-plugin.version}</version>
+        <configuration>
+          <java>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+            </palantirJavaFormat>
+            <removeUnusedImports />
+            <formatAnnotations />
+          </java>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

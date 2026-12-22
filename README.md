@@ -37,13 +37,9 @@ Each runnable module has its own image, built from the repository root: `docker 
 
 There is no password: the founder link creates the first member and its passkey, invitations bring the others in. Locally, with the web app on `:4200`, open `http://localhost:4200/i#local-founder-token`.
 
-The packaged `application.yml` holds no local value, so an application fails at startup when production leaves a variable unset. Production sets:
+Merging to `main` deploys to `https://listo.joanroucoux.fr`: images on GHCR, migration, API, then a dated release (`.github/workflows/deploy.yml`, `compose.prod.yaml`, `deploy/deploy.sh`, `listo.caddy`). The server's `/srv/listo/.env` holds `LISTO_DOMAIN`, `POSTGRES_PASSWORD`, `LISTO_FOUNDER_TOKEN` (the first member enters at `/i#<token>`), `TAG` and `WEB_TAG`; the last two are rewritten by each deploy.
 
-- `LISTO_FOUNDER_TOKEN` (128 random bits), `LISTO_RP_ID` (the domain) and `LISTO_ORIGIN` (its `https://` origin) for the api
-- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` for the api
-- `LIQUIBASE_USERNAME` and `LIQUIBASE_PASSWORD` for the schema image, plus `LIQUIBASE_URL` when the database is not at `jdbc:postgresql://postgres:5432/app`
-
-Local runs take the datasource from Docker Compose.
+The packaged `application.yml` holds no local value, so an application fails at startup when a variable is unset. Local runs take the datasource from Docker Compose.
 
 ## Project structure
 

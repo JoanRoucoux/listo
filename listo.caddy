@@ -1,0 +1,26 @@
+{$LISTO_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	handle_path /api/* {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy listo-api:8080 {
+			header_up -Forwarded
+			header_up -X-Forwarded-Prefix
+			header_up -X-Forwarded-Port
+			header_up -X-Forwarded-Ssl
+		}
+	}
+
+	handle {
+		reverse_proxy listo-web:8080
+	}
+}

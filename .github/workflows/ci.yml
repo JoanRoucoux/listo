@@ -61,6 +61,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check the deploy script
+        run: shellcheck deploy/*.sh
+
+      - name: Check the routing snippet
+        run: |
+          docker run --rm -e LISTO_DOMAIN=listo.example.test -v "$PWD/listo.caddy:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Check that no service shadows another application on the shared network
+        env:
+          TAG: ci
+          WEB_TAG: ci
+          POSTGRES_PASSWORD: ci
+          LISTO_DOMAIN: ci
+          LISTO_FOUNDER_TOKEN: ci
+        run: |
+          docker compose -f compose.prod.yaml config --format json \
+            | jq -r '.services | to_entries[] | select(.value.networks | has("edge")) | .key' | tee edge-services
+          grep -q . edge-services
+          ! grep -v '^listo-' edge-services
+
       - name: Check the workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
 

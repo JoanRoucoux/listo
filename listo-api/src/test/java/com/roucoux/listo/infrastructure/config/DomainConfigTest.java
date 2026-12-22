@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
+import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
@@ -21,6 +22,7 @@ class DomainConfigTest {
     private final PasskeyRepositoryPort passkeys = mock();
     private final ArticleRepositoryPort articles = mock();
     private final ShoppingListRepositoryPort lists = mock();
+    private final ListEventPort events = mock();
 
     @Test
     void wiresTheDomainServices() {
@@ -45,12 +47,13 @@ class DomainConfigTest {
                                 invitations,
                                 articles,
                                 lists,
+                                events,
                                 time.clock(),
                                 time.randomGenerator()))
                 .isNotNull();
         ShoppingListDomainConfig shopping = new ShoppingListDomainConfig();
         assertThat(shopping.catalogueService(members, articles)).isNotNull();
-        assertThat(shopping.shoppingListService(members, households, articles, lists, time.clock()))
+        assertThat(shopping.shoppingListService(members, households, articles, lists, events, time.clock()))
                 .isNotNull();
     }
 

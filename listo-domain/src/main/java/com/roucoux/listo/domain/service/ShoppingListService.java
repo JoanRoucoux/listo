@@ -6,6 +6,7 @@ import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ItemChange;
 import com.roucoux.listo.domain.model.ListContent;
+import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListLine;
 import com.roucoux.listo.domain.model.Member;
@@ -20,6 +21,7 @@ import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
 import com.roucoux.listo.domain.port.in.TakeItemUseCase;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
@@ -50,6 +52,7 @@ public class ShoppingListService
     private final HouseholdRepositoryPort households;
     private final ArticleRepositoryPort articles;
     private final ShoppingListRepositoryPort lists;
+    private final ListEventPort events;
     private final Clock clock;
 
     public ShoppingListService(
@@ -57,11 +60,13 @@ public class ShoppingListService
             HouseholdRepositoryPort households,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListEventPort events,
             Clock clock) {
         this.members = members;
         this.households = households;
         this.articles = articles;
         this.lists = lists;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -88,17 +93,18 @@ public class ShoppingListService
 
     @Override
     public ItemChange change(UUID memberId, UUID itemId, int quantity) {
-        return update(memberId, itemId, item -> item.withQuantity(quantity));
+        return update(memberId, itemId, item -> item.withQuantity(quantity), ListEvent.Type.ITEM_CHANGED);
     }
 
     @Override
     public ItemChange take(UUID memberId, UUID itemId, boolean taken) {
-        return update(memberId, itemId, item -> {
+        UnaryOperator<ListItem> change = item -> {
             if (taken == item.isTaken()) {
                 return item;
             }
             return taken ? item.takenBy(memberId, clock.instant()) : item.putBack();
-        });
+        };
+        return update(memberId, itemId, change, taken ? ListEvent.Type.ITEM_TAKEN : ListEvent.Type.ITEM_CHANGED);
     }
 
     @Override
@@ -110,7 +116,9 @@ public class ShoppingListService
         }
         lists.deleteItem(itemId);
         active.items().remove(found.get());
-        return new ItemChange(changed(active), null);
+        ShoppingList list = changed(active);
+        announce(ListEvent.Type.ITEM_REMOVED, active, list, null, itemId, null);
+        return new ItemChange(list, null);
     }
 
     @Override
@@ -121,13 +129,15 @@ public class ShoppingListService
             return content(active.householdId(), list);
         }
         Instant now = clock.instant();
-        lists.save(list.finished(now));
+        ShoppingList archived = list.finished(now);
+        lists.save(archived);
         ShoppingList next = ShoppingList.open(list.storeId(), now);
         lists.save(next);
         active.items().stream()
                 .filter(item -> !item.isTaken() && !forgottenItemIds.contains(item.id()))
                 .forEach(item -> lists.save(item.movedTo(next.id())));
         lists.deleteMutationsBefore(active.householdId(), now.minus(MUTATIONS_KEPT));
+        announce(ListEvent.Type.LIST_FINISHED, active, archived, null, null, null);
         return content(active.householdId(), next);
     }
 
@@ -145,28 +155,33 @@ public class ShoppingListService
         ListItem item = existing.map(found -> found.addedAgain(quantity, memberId, now))
                 .orElseGet(() -> ListItem.create(active.list().id(), article.id(), quantity, memberId, now));
         lists.saveMutation(householdId, mutationId, article.id(), now);
-        ShoppingList list = active.list();
-        if (!existing.equals(Optional.of(item))) {
-            lists.save(item);
-            existing.ifPresent(active.items()::remove);
-            active.items().add(item);
-            list = changed(active);
+        if (existing.equals(Optional.of(item))) {
+            return new ItemChange(active.list(), line(householdId, item, article));
         }
-        return new ItemChange(list, line(householdId, item, article));
+        lists.save(item);
+        existing.ifPresent(active.items()::remove);
+        active.items().add(item);
+        ShoppingList list = changed(active);
+        ListLine line = line(householdId, item, article);
+        announce(ListEvent.Type.ITEM_ADDED, active, list, line, null, mutationId);
+        return new ItemChange(list, line);
     }
 
-    private ItemChange update(UUID memberId, UUID itemId, UnaryOperator<ListItem> change) {
+    private ItemChange update(UUID memberId, UUID itemId, UnaryOperator<ListItem> change, ListEvent.Type type) {
         Active active = lock(memberId);
         ListItem item = active.item(candidate -> candidate.id().equals(itemId)).orElseThrow(ItemNotFoundException::new);
         ListItem updated = change.apply(item);
-        ShoppingList list = active.list();
-        if (!updated.equals(item)) {
-            lists.save(updated);
-            active.items().remove(item);
-            active.items().add(updated);
-            list = changed(active);
+        if (updated.equals(item)) {
+            return new ItemChange(
+                    active.list(), line(active.householdId(), item, articleOf(active.householdId(), item)));
         }
-        return new ItemChange(list, line(active.householdId(), updated, articleOf(active.householdId(), updated)));
+        lists.save(updated);
+        active.items().remove(item);
+        active.items().add(updated);
+        ShoppingList list = changed(active);
+        ListLine line = line(active.householdId(), updated, articleOf(active.householdId(), updated));
+        announce(type, active, list, line, null, null);
+        return new ItemChange(list, line);
     }
 
     private ItemChange current(Active active, UUID articleId) {
@@ -185,10 +200,15 @@ public class ShoppingListService
     }
 
     private Active lock(UUID memberId) {
-        UUID householdId = Memberships.householdOf(members, memberId);
-        Store store = households.lockStoreOf(householdId).orElseThrow();
+        Member author = Memberships.housedMember(members, memberId);
+        Store store = households.lockStoreOf(author.householdId()).orElseThrow();
         ShoppingList list = lists.findActive(store.id());
-        return new Active(householdId, list, new ArrayList<>(lists.findItems(list.id())));
+        return new Active(author, list, new ArrayList<>(lists.findItems(list.id())));
+    }
+
+    private void announce(
+            ListEvent.Type type, Active active, ShoppingList list, ListLine line, UUID itemId, UUID mutationId) {
+        events.publish(new ListEvent(type, active.householdId(), list, active.author(), line, itemId, mutationId));
     }
 
     private ShoppingList changed(Active active) {
@@ -227,7 +247,11 @@ public class ShoppingListService
         return members.findByHousehold(householdId).stream().collect(Collectors.toMap(Member::id, Function.identity()));
     }
 
-    private record Active(UUID householdId, ShoppingList list, List<ListItem> items) {
+    private record Active(Member author, ShoppingList list, List<ListItem> items) {
+
+        UUID householdId() {
+            return author.householdId();
+        }
 
         Optional<ListItem> item(Predicate<ListItem> wanted) {
             return items.stream().filter(wanted).findFirst();

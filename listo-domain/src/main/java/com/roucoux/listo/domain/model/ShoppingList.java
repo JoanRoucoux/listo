@@ -19,6 +19,6 @@ public record ShoppingList(
     }
 
     public ShoppingList finished(Instant now) {
-        return new ShoppingList(id, storeId, revision, createdAt, startedAt, now);
+        return new ShoppingList(id, storeId, revision + 1, createdAt, startedAt, now);
     }
 }

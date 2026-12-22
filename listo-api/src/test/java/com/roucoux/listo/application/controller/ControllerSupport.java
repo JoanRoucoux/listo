@@ -39,7 +39,9 @@ import com.roucoux.listo.infrastructure.auth.Authorities;
 import com.roucoux.listo.infrastructure.auth.EnrollingAuthentication;
 import com.roucoux.listo.infrastructure.auth.PasskeyAuthentication;
 import com.roucoux.listo.infrastructure.auth.SessionAccess;
+import com.roucoux.listo.infrastructure.auth.SessionWatch;
 import com.roucoux.listo.infrastructure.config.SecurityConfig;
+import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
@@ -163,6 +165,12 @@ abstract class ControllerSupport {
 
     @MockitoBean
     SessionAccess access;
+
+    @MockitoBean
+    ListStreams listStreams;
+
+    @MockitoBean
+    SessionWatch watch;
 
     @MockitoBean
     WebAuthnRelyingPartyOperations relyingParty;

@@ -18,6 +18,10 @@ public class RegistrationService implements RegisterPasskeyUseCase {
         this.passkeys = passkeys;
     }
 
+    public boolean stillOpen(SessionClaim claim) {
+        return isOpen(claim);
+    }
+
     @Override
     public boolean isOpen(SessionClaim claim) {
         return members.findById(claim.memberId())

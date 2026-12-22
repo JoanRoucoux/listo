@@ -1,22 +1,26 @@
 package com.roucoux.listo.domain.service;
 
 import com.roucoux.listo.domain.exception.business.HouseholdExistsException;
-import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
 import com.roucoux.listo.domain.model.IssuedInvitation;
+import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Names;
 import com.roucoux.listo.domain.model.SecretToken;
+import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Store;
 import com.roucoux.listo.domain.port.in.CreateHouseholdUseCase;
 import com.roucoux.listo.domain.port.in.CreateInvitationUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
 import com.roucoux.listo.domain.port.in.ListMembersUseCase;
+import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
+import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -24,11 +28,17 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 public class HouseholdService
-        implements CreateHouseholdUseCase, ListMembersUseCase, CreateInvitationUseCase, GetStoreUseCase {
+        implements CreateHouseholdUseCase,
+                ListMembersUseCase,
+                CreateInvitationUseCase,
+                GetStoreUseCase,
+                OrderAislesUseCase {
 
     private final MemberRepositoryPort members;
     private final HouseholdRepositoryPort households;
     private final InvitationRepositoryPort invitations;
+    private final ArticleRepositoryPort articles;
+    private final ShoppingListRepositoryPort lists;
     private final Clock clock;
     private final RandomGenerator random;
 
@@ -36,11 +46,15 @@ public class HouseholdService
             MemberRepositoryPort members,
             HouseholdRepositoryPort households,
             InvitationRepositoryPort invitations,
+            ArticleRepositoryPort articles,
+            ShoppingListRepositoryPort lists,
             Clock clock,
             RandomGenerator random) {
         this.members = members;
         this.households = households;
         this.invitations = invitations;
+        this.articles = articles;
+        this.lists = lists;
         this.clock = clock;
         this.random = random;
     }
@@ -53,8 +67,11 @@ public class HouseholdService
         }
         Household household = new Household(UUID.randomUUID(), Names.normalize(name), clock.instant());
         households.save(household);
-        households.save(new Store(
-                UUID.randomUUID(), household.id(), Names.normalize(storeName), household.createdAt(), aisles));
+        Store store =
+                new Store(UUID.randomUUID(), household.id(), Names.normalize(storeName), household.createdAt(), aisles);
+        households.save(store);
+        articles.copyStarterCatalogue(household.id());
+        lists.save(ShoppingList.open(store.id(), household.createdAt()));
         members.save(member.joining(household.id()));
         return household;
     }
@@ -80,11 +97,20 @@ public class HouseholdService
         return households.findStoreOf(householdOf(memberId)).orElseThrow();
     }
 
-    private UUID householdOf(UUID memberId) {
-        Member member = members.findById(memberId).orElseThrow();
-        if (member.householdId() == null) {
-            throw new HouseholdMissingException();
+    @Override
+    public Store order(UUID memberId, List<Aisle> aisles) {
+        Store store = households.lockStoreOf(householdOf(memberId)).orElseThrow();
+        if (store.aisles().equals(aisles)) {
+            return store;
         }
-        return member.householdId();
+        households.replaceAisles(store.id(), aisles);
+        ShoppingList list = lists.findActive(store.id());
+        boolean anythingTaken = lists.findItems(list.id()).stream().anyMatch(ListItem::isTaken);
+        lists.save(list.changed(anythingTaken, clock.instant()));
+        return new Store(store.id(), store.householdId(), store.name(), store.createdAt(), aisles);
+    }
+
+    private UUID householdOf(UUID memberId) {
+        return Memberships.householdOf(members, memberId);
     }
 }

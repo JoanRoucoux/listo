@@ -5,6 +5,8 @@ import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
 import com.roucoux.listo.generated.api.StoreApi;
 import com.roucoux.listo.generated.model.Store;
+import com.roucoux.listo.generated.model.StoreAisles;
+import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,9 +15,15 @@ class StoreController implements StoreApi {
 
     private final FindMemberUseCase members;
     private final GetStoreUseCase stores;
+    private final HouseholdTransaction households;
     private final StoreRestMapper mapper;
 
-    StoreController(FindMemberUseCase members, GetStoreUseCase stores, StoreRestMapper mapper) {
+    StoreController(
+            FindMemberUseCase members,
+            GetStoreUseCase stores,
+            HouseholdTransaction households,
+            StoreRestMapper mapper) {
+        this.households = households;
         this.members = members;
         this.stores = stores;
         this.mapper = mapper;
@@ -25,5 +33,11 @@ class StoreController implements StoreApi {
     public ResponseEntity<Store> getStore() {
         return ResponseEntity.ok(
                 mapper.toStore(stores.store(CurrentMember.of(members).id())));
+    }
+
+    @Override
+    public ResponseEntity<Store> orderAisles(StoreAisles order) {
+        return ResponseEntity.ok(mapper.toStore(households.order(
+                CurrentMember.of(members).id(), mapper.toAisles(Bodies.withoutNull(order.getAisles())))));
     }
 }

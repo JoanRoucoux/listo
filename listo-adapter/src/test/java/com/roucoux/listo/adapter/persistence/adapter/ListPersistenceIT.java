@@ -1,0 +1,196 @@
+package com.roucoux.listo.adapter.persistence.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.roucoux.listo.domain.model.Aisle;
+import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.Household;
+import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.ShoppingList;
+import com.roucoux.listo.domain.model.Store;
+import com.roucoux.listo.domain.model.Unit;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@Import({
+    MemberPersistenceAdapter.class,
+    HouseholdPersistenceAdapter.class,
+    ArticlePersistenceAdapter.class,
+    ShoppingListPersistenceAdapter.class
+})
+class ListPersistenceIT {
+
+    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    static {
+        POSTGRES.start();
+    }
+
+    @Autowired
+    private MemberPersistenceAdapter members;
+
+    @Autowired
+    private HouseholdPersistenceAdapter households;
+
+    @Autowired
+    private ArticlePersistenceAdapter articles;
+
+    @Autowired
+    private ShoppingListPersistenceAdapter lists;
+
+    @Autowired
+    private TestEntityManager entities;
+
+    @Test
+    void copiesTheStarterCatalogueMostUsedFirstThenByName() {
+        entities.getEntityManager()
+                .createNativeQuery(
+                        "insert into starter_article (name, folded_name, aisle, unit, pack_word, usual_quantity, uses)"
+                                + " values ('Œufs', 'oeufs', 'fresh', 'piece', null, 6, 0),"
+                                + " ('Ail', 'ail', 'fruits-vegetables', 'pack', 'tête', 1, 0),"
+                                + " ('Lait', 'lait', 'fresh', 'volume', null, 100, 1)")
+                .executeUpdate();
+        UUID home = household().householdId();
+        UUID other = household().householdId();
+
+        articles.copyStarterCatalogue(home);
+
+        assertThat(articles.findArticles(home)).extracting(Article::name).containsExactly("Lait", "Ail", "Œufs");
+        assertThat(articles.findArticles(home).get(1)).satisfies(garlic -> {
+            assertThat(garlic.aisle()).isEqualTo(Aisle.FRUITS_VEGETABLES);
+            assertThat(garlic.unit()).isEqualTo(Unit.PACK);
+            assertThat(garlic.packWord()).isEqualTo("tête");
+            assertThat(garlic.usualQuantity()).isEqualTo(1);
+        });
+        assertThat(articles.findArticles(other)).isEmpty();
+    }
+
+    @Test
+    void findsAnArticleInItsHouseholdOnly() {
+        UUID home = household().householdId();
+        UUID other = household().householdId();
+        Article cider = article(home, "Cidre");
+
+        assertThat(articles.findArticle(home, cider.id())).contains(cider);
+        assertThat(articles.findArticle(other, cider.id())).isEmpty();
+        assertThat(articles.findArticlesById(home, List.of(cider.id()))).containsExactly(cider);
+        assertThat(articles.findArticlesById(other, List.of(cider.id()))).isEmpty();
+        assertThat(articles.hasArticleNamed(home, "CÏDRE")).isTrue();
+        assertThat(articles.hasArticleNamed(other, "Cidre")).isFalse();
+        articles.save(cider.used(2));
+        entities.flush();
+        entities.clear();
+        assertThat(articles.findArticle(home, cider.id())).map(Article::uses).contains(1);
+    }
+
+    @Test
+    void refusesASecondArticleWithTheSameFoldedName() {
+        UUID home = household().householdId();
+        article(home, "Cidre");
+
+        assertThatThrownBy(() -> {
+                    article(home, "cidre");
+                    entities.flush();
+                })
+                .hasStackTraceContaining("folded_name");
+    }
+
+    @Test
+    void keepsTheActiveListItsItemsAndTheFinishedOnes() {
+        Store store = household();
+        Member alex = member(store.householdId());
+        Article cider = article(store.householdId(), "Cidre");
+        ShoppingList first = ShoppingList.open(store.id(), NOW);
+        lists.save(first);
+        ListItem item = ListItem.create(first.id(), cider.id(), 75, alex.id(), NOW);
+        lists.save(item);
+
+        assertThat(lists.findActive(store.id())).isEqualTo(first);
+        assertThat(lists.hasFinished(store.id())).isFalse();
+        lists.save(item.takenBy(alex.id(), NOW));
+        assertThat(lists.findItems(first.id())).containsExactly(item.takenBy(alex.id(), NOW));
+
+        lists.save(first.finished(NOW));
+        ShoppingList next = ShoppingList.open(store.id(), NOW);
+        lists.save(next);
+        lists.save(item.movedTo(next.id()));
+        entities.flush();
+        entities.clear();
+
+        assertThat(lists.findActive(store.id())).isEqualTo(next);
+        assertThat(lists.hasFinished(store.id())).isTrue();
+        assertThat(lists.findItems(first.id())).isEmpty();
+        lists.deleteItem(item.id());
+        assertThat(lists.findItems(next.id())).isEmpty();
+    }
+
+    @Test
+    void remembersAMutationPerHouseholdUntilItIsOld() {
+        Store home = household();
+        Store other = household();
+        Article cider = article(home.householdId(), "Cidre");
+        UUID mutation = UUID.randomUUID();
+        lists.saveMutation(home.householdId(), mutation, cider.id(), NOW);
+
+        assertThat(lists.findMutatedArticle(home.householdId(), mutation)).contains(cider.id());
+        assertThat(lists.findMutatedArticle(other.householdId(), mutation)).isEmpty();
+        lists.deleteMutationsBefore(home.householdId(), NOW);
+        assertThat(lists.findMutatedArticle(home.householdId(), mutation)).contains(cider.id());
+        lists.deleteMutationsBefore(home.householdId(), NOW.plusSeconds(1));
+        assertThat(lists.findMutatedArticle(home.householdId(), mutation)).isEmpty();
+    }
+
+    @Test
+    void locksTheStoreAndReplacesItsAisles() {
+        Store store = household();
+        entities.flush();
+
+        assertThat(households.lockStoreOf(store.householdId())).contains(store);
+        households.replaceAisles(store.id(), List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS));
+        entities.flush();
+        entities.clear();
+
+        assertThat(households.findStoreOf(store.householdId()))
+                .map(Store::aisles)
+                .contains(List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS));
+    }
+
+    private Store household() {
+        Household household = new Household(UUID.randomUUID(), "Maison", NOW);
+        households.save(household);
+        Store store = new Store(UUID.randomUUID(), household.id(), "Marché", NOW, List.of(Aisle.FRESH, Aisle.BAKERY));
+        households.save(store);
+        return store;
+    }
+
+    private Member member(UUID householdId) {
+        Member member = new Member(UUID.randomUUID(), "Alex", "Alex", householdId, null, NOW, NOW);
+        members.save(member);
+        return member;
+    }
+
+    private Article article(UUID householdId, String name) {
+        Article article = new Article(UUID.randomUUID(), householdId, name, Aisle.DRINKS, Unit.VOLUME, null, 75, 0);
+        articles.save(article);
+        return article;
+    }
+}

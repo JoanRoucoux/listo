@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
+import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.security.SecureRandom;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +19,8 @@ class DomainConfigTest {
     private final InvitationRepositoryPort invitations = mock();
     private final HouseholdRepositoryPort households = mock();
     private final PasskeyRepositoryPort passkeys = mock();
+    private final ArticleRepositoryPort articles = mock();
+    private final ShoppingListRepositoryPort lists = mock();
 
     @Test
     void wiresTheDomainServices() {
@@ -35,7 +39,18 @@ class DomainConfigTest {
                 .isNotNull();
         assertThat(new AccountDomainConfig().passkeyService(members, passkeys)).isNotNull();
         assertThat(new HouseholdDomainConfig()
-                        .householdService(members, households, invitations, time.clock(), time.randomGenerator()))
+                        .householdService(
+                                members,
+                                households,
+                                invitations,
+                                articles,
+                                lists,
+                                time.clock(),
+                                time.randomGenerator()))
+                .isNotNull();
+        ShoppingListDomainConfig shopping = new ShoppingListDomainConfig();
+        assertThat(shopping.catalogueService(members, articles)).isNotNull();
+        assertThat(shopping.shoppingListService(members, households, articles, lists, time.clock()))
                 .isNotNull();
     }
 

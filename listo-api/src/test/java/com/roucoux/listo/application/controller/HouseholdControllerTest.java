@@ -58,7 +58,9 @@ class HouseholdControllerTest extends ControllerSupport {
             strings = {
                 "{\"name\":\" \",\"storeName\":\"Marché\",\"aisles\":[\"bakery\"]}",
                 "{\"name\":\"Maison\",\"storeName\":\"Marché\",\"aisles\":[]}",
-                "{\"name\":\"Maison\",\"storeName\":\"Marché\",\"aisles\":[\"garden\"]}"
+                "{\"name\":\"Maison\",\"storeName\":\"Marché\",\"aisles\":[\"garden\"]}",
+                "{\"name\":\"Maison\",\"storeName\":\"Marché\",\"aisles\":[null]}",
+                "{\"name\":\"Maison\",\"storeName\":\"Marché\",\"aisles\":[\"fresh\",null]}"
             })
     void refusesAnInvalidCreation(String body) throws Exception {
         mockMvc.perform(creation(body).with(member())).andExpect(status().isBadRequest());

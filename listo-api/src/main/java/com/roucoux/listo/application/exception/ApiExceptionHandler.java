@@ -1,8 +1,10 @@
 package com.roucoux.listo.application.exception;
 
+import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.BusinessException;
 import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.InvalidNameException;
+import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
 import com.roucoux.listo.domain.exception.business.PasskeyNotFoundException;
 import com.roucoux.listo.domain.exception.technical.TechnicalException;
 import jakarta.validation.ConstraintViolationException;
@@ -38,6 +40,13 @@ class ApiExceptionHandler {
     @ExceptionHandler(PasskeyNotFoundException.class)
     ProblemDetail handleUnknownPasskey() {
         return ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler({ArticleNotFoundException.class, ItemNotFoundException.class})
+    ProblemDetail handleUnknownListEntry(BusinessException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setProperty("code", exception.code());
+        return problem;
     }
 
     @ExceptionHandler(HouseholdMissingException.class)

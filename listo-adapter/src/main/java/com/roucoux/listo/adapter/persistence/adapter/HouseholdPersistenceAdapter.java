@@ -37,15 +37,19 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
 
     @Override
     public Optional<Store> findStoreOf(UUID householdId) {
-        return stores.findFirstByHouseholdIdOrderByCreatedAt(householdId)
-                .map(found -> new Store(
-                        found.id(),
-                        found.householdId(),
-                        found.name(),
-                        found.createdAt(),
-                        aisles.findByStoreIdOrderByPosition(found.id()).stream()
-                                .map(row -> Aisle.ofCode(row.aisle()))
-                                .toList()));
+        return stores.findFirstByHouseholdIdOrderByCreatedAt(householdId).map(this::toStore);
+    }
+
+    @Override
+    public Optional<Store> lockStoreOf(UUID householdId) {
+        return stores.lockByHouseholdId(householdId).map(this::toStore);
+    }
+
+    @Override
+    public void replaceAisles(UUID storeId, List<Aisle> order) {
+        aisles.deleteAll(aisles.findByStoreIdOrderByPosition(storeId));
+        aisles.flush();
+        saveAisles(storeId, order);
     }
 
     @Override
@@ -56,10 +60,24 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
     @Override
     public void save(Store store) {
         stores.save(new StoreEntity(store.id(), store.householdId(), store.name(), store.createdAt()));
-        List<Aisle> order = store.aisles();
+        saveAisles(store.id(), store.aisles());
+    }
+
+    private void saveAisles(UUID storeId, List<Aisle> order) {
         aisles.saveAll(IntStream.range(0, order.size())
                 .mapToObj(position ->
-                        new StoreAisleEntity(store.id(), order.get(position).code(), position))
+                        new StoreAisleEntity(storeId, order.get(position).code(), position))
                 .toList());
+    }
+
+    private Store toStore(StoreEntity found) {
+        return new Store(
+                found.id(),
+                found.householdId(),
+                found.name(),
+                found.createdAt(),
+                aisles.findByStoreIdOrderByPosition(found.id()).stream()
+                        .map(row -> Aisle.ofCode(row.aisle()))
+                        .toList());
     }
 }

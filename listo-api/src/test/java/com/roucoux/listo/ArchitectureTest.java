@@ -58,7 +58,6 @@ class ArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("..domain.service..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
@@ -69,7 +68,6 @@ class ArchitectureTest {
                 .implement(resideInAPackage("..domain.port.in.."))
                 .should()
                 .resideInAPackage("..domain.service..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
@@ -80,7 +78,6 @@ class ArchitectureTest {
                 .implement(resideInAPackage("..domain.port.out.."))
                 .should()
                 .resideInAPackage("..adapter..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 

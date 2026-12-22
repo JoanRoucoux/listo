@@ -1,0 +1,39 @@
+package com.roucoux.listo.domain.service;
+
+import com.roucoux.listo.domain.model.Aisle;
+import com.roucoux.listo.domain.model.Completion;
+import com.roucoux.listo.domain.model.IssuedInvitation;
+import com.roucoux.listo.domain.model.Member;
+import java.security.SecureRandom;
+import java.util.List;
+
+final class Scenario {
+
+    static final String FOUNDER = "founder-token";
+
+    final InMemory store = new InMemory();
+    final SecureRandom random = new SecureRandom();
+    final EnrolmentService enrolment = new EnrolmentService(store, store, store, store, store.clock, random, FOUNDER);
+    final RecoveryService recovery = new RecoveryService(store, random);
+    final HouseholdService household = new HouseholdService(store, store, store, store.clock, random);
+    final PasskeyService passkeys = new PasskeyService(store, store);
+    final SessionService sessions = new SessionService(store, store, store, store);
+    final RegistrationService registrations = new RegistrationService(store, store);
+    final MemberService members = new MemberService(store);
+
+    Completion founder(String firstName) {
+        Member member = enrolment.start(FOUNDER, firstName);
+        store.addPasskey(member.username(), "key-" + member.username());
+        return enrolment.complete(member.id(), null, "key-" + member.username());
+    }
+
+    Completion founderWithHousehold(String firstName) {
+        Completion completion = founder(firstName);
+        household.create(completion.member().id(), "Maison", "Marché", List.of(Aisle.FRESH, Aisle.BAKERY));
+        return completion;
+    }
+
+    IssuedInvitation invite(Completion from) {
+        return household.invite(from.member().id());
+    }
+}

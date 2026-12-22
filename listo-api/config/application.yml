@@ -1,0 +1,5 @@
+app:
+  founder-token: local-founder-token
+  webauthn:
+    rp-id: localhost
+    allowed-origins: http://localhost:4200

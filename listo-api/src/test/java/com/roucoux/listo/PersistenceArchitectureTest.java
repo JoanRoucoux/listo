@@ -20,7 +20,6 @@ class PersistenceArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("..adapter.client..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 

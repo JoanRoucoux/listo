@@ -56,6 +56,20 @@ class ApplicationIT {
     }
 
     @Test
+    void refusesAnUnsafeRequestWithoutAllocatingASession() {
+        var cookies = client.post()
+                .uri("/session")
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .returnResult()
+                .getResponseCookies();
+
+        assertThat(cookies).doesNotContainKey("JSESSIONID").containsKey("XSRF-TOKEN");
+        assertThat(cookies.getFirst("XSRF-TOKEN").isHttpOnly()).isFalse();
+    }
+
+    @Test
     void migratesTheSessionTables() {
         assertThat(jdbc.sql("select table_name from information_schema.tables where table_schema = 'public'")
                         .query(String.class)

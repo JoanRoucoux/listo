@@ -39,7 +39,8 @@ There is no way to sign in yet: apart from `/actuator/health`, a read answers 40
 
 The packaged `application.yml` holds no local value, so an application fails at startup when production leaves a variable unset. Production sets:
 
-- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`
+- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` for the api
+- `LIQUIBASE_USERNAME` and `LIQUIBASE_PASSWORD` for the schema image, plus `LIQUIBASE_URL` when the database is not at `jdbc:postgresql://postgres:5432/app`
 
 Local runs take the datasource from Docker Compose.
 

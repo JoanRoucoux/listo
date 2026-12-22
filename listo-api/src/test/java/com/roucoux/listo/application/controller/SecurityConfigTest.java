@@ -1,5 +1,6 @@
 package com.roucoux.listo.application.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -15,15 +16,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest
 @Import(SecurityConfig.class)
-@TestPropertySource(properties = "app.security.permit-all=true")
-@ActiveProfiles("local")
 class SecurityConfigTest {
 
     @Autowired
@@ -31,7 +28,7 @@ class SecurityConfigTest {
 
     @Test
     void refusesTheSessionToASignedOutClient() throws Exception {
-        expectProblem(mockMvc.perform(get("/session")), HttpStatus.UNAUTHORIZED);
+        expectNoSession(expectProblem(mockMvc.perform(get("/session")), HttpStatus.UNAUTHORIZED));
     }
 
     @Test
@@ -41,7 +38,7 @@ class SecurityConfigTest {
 
     @Test
     void refusesAnUnsafeRequestWithoutCsrfToken() throws Exception {
-        expectProblem(mockMvc.perform(post("/session")), HttpStatus.FORBIDDEN);
+        expectNoSession(expectProblem(mockMvc.perform(post("/session")), HttpStatus.FORBIDDEN));
     }
 
     @Test
@@ -51,11 +48,15 @@ class SecurityConfigTest {
                 .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
     }
 
-    private static void expectProblem(ResultActions response, HttpStatus expected) throws Exception {
-        response.andExpect(status().is(expected.value()))
+    private static ResultActions expectProblem(ResultActions response, HttpStatus expected) throws Exception {
+        return response.andExpect(status().is(expected.value()))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(expected.value()))
                 .andExpect(jsonPath("$.title").value(expected.getReasonPhrase()))
                 .andExpect(jsonPath("$.properties").doesNotExist());
+    }
+
+    private static void expectNoSession(ResultActions response) {
+        assertThat(response.andReturn().getRequest().getSession(false)).isNull();
     }
 }

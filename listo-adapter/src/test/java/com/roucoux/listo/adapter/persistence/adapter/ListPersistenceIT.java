@@ -1,7 +1,6 @@
 package com.roucoux.listo.adapter.persistence.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
@@ -104,15 +103,79 @@ class ListPersistenceIT {
     }
 
     @Test
-    void refusesASecondArticleWithTheSameFoldedName() {
+    void hidesARemovedArticleFromTheCatalogueUntilItComesBack() {
         UUID home = household().householdId();
-        article(home, "Cidre");
+        UUID other = household().householdId();
+        Article cider = article(home, "Cidre");
 
-        assertThatThrownBy(() -> {
-                    article(home, "cidre");
-                    entities.flush();
-                })
-                .hasStackTraceContaining("folded_name");
+        articles.removeArticle(cider.id(), NOW);
+        entities.clear();
+
+        assertThat(articles.findArticles(home)).isEmpty();
+        assertThat(articles.findKeptArticlesById(home, List.of(cider.id()))).isEmpty();
+        assertThat(articles.findArticleNamed(home, "Cidre")).isEmpty();
+        assertThat(articles.hasArticleNamed(home, "Cidre")).isFalse();
+        assertThat(articles.findArticle(home, cider.id())).contains(cider);
+        assertThat(articles.findArticlesById(home, List.of(cider.id()))).containsExactly(cider);
+        assertThat(articles.findRemovedArticle(home, "CÏDRE", Unit.VOLUME)).contains(cider);
+        assertThat(articles.findRemovedArticle(home, "Cidre", Unit.PIECE)).isEmpty();
+        assertThat(articles.findRemovedArticle(other, "Cidre", Unit.VOLUME)).isEmpty();
+
+        articles.save(cider.used(2));
+        entities.flush();
+        entities.clear();
+        assertThat(articles.findArticles(home)).isEmpty();
+
+        articles.restoreArticle(cider.id());
+        entities.clear();
+        assertThat(articles.findArticles(home)).containsExactly(cider.used(2));
+        assertThat(articles.findKeptArticlesById(home, List.of(cider.id()))).containsExactly(cider.used(2));
+        assertThat(articles.findRemovedArticle(home, "Cidre", Unit.VOLUME)).isEmpty();
+    }
+
+    @Test
+    void bringsBackTheArticleRemovedLastAmongThoseOfOneName() {
+        UUID home = household().householdId();
+        Article first = article(home, "Cidre");
+        articles.removeArticle(first.id(), NOW);
+        Article cordial = article(home, "Sirop");
+        articles.save(cordial.corrected("Cidre", Aisle.DRINKS));
+        articles.removeArticle(cordial.id(), NOW.plusSeconds(1));
+        entities.flush();
+        entities.clear();
+
+        assertThat(articles.findRemovedArticle(home, "Cidre", Unit.VOLUME))
+                .map(Article::id)
+                .contains(cordial.id());
+    }
+
+    @Test
+    void findsTheActiveListsThatShowAnArticleInTheStoresThatAreThere() {
+        Store market = household();
+        Store lidl = store(market.householdId(), "Lidl", NOW.plusSeconds(1), List.of());
+        Store gone = store(market.householdId(), "Biocoop", NOW.plusSeconds(2), List.of());
+        Member alex = member(market.householdId());
+        Article cider = article(market.householdId(), "Cidre");
+        ShoppingList archived = ShoppingList.open(lidl.id(), NOW).finished(NOW, 0, 0, 0);
+        lists.save(archived);
+        ShoppingList shown = ShoppingList.open(market.id(), NOW);
+        lists.save(shown);
+        ShoppingList without = ShoppingList.open(lidl.id(), NOW);
+        lists.save(without);
+        ShoppingList removed = ShoppingList.open(gone.id(), NOW);
+        lists.save(removed);
+        for (ShoppingList list : List.of(archived, shown, removed)) {
+            lists.save(
+                    ListItem.create(list.id(), cider.id(), 75, alex.id(), NOW).takenBy(alex.id(), NOW));
+        }
+        households.remove(gone.id(), NOW);
+        entities.flush();
+        entities.clear();
+
+        assertThat(lists.findActiveListsShowing(market.householdId(), cider.id()))
+                .containsExactly(shown);
+        assertThat(lists.findActiveListsShowing(household().householdId(), cider.id()))
+                .isEmpty();
     }
 
     @Test

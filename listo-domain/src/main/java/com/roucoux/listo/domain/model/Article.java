@@ -20,6 +20,10 @@ public record Article(
                 0);
     }
 
+    public Article corrected(String newName, Aisle newAisle) {
+        return new Article(id, householdId, newName, newAisle, unit, packWord, usualQuantity, uses);
+    }
+
     public Article usuallyTaken(int quantity) {
         return new Article(id, householdId, name, aisle, unit, packWord, quantity, uses);
     }

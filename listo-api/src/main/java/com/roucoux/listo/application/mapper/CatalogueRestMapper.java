@@ -13,7 +13,7 @@ public class CatalogueRestMapper {
         return articles.stream().map(this::toArticle).toList();
     }
 
-    private com.roucoux.listo.generated.model.Article toArticle(Article article) {
+    public com.roucoux.listo.generated.model.Article toArticle(Article article) {
         var dto = new com.roucoux.listo.generated.model.Article(
                 article.id(),
                 article.name(),

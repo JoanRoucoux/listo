@@ -1,10 +1,17 @@
 package com.roucoux.listo.application.controller;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
@@ -12,9 +19,14 @@ import com.roucoux.listo.domain.model.Unit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 
 @WebMvcTest(CatalogueController.class)
+@DirtiesContext
 class CatalogueControllerTest extends ControllerSupport {
 
     @Test
@@ -45,5 +57,67 @@ class CatalogueControllerTest extends ControllerSupport {
         when(articles.articles(ALEX_ID)).thenThrow(new HouseholdMissingException());
 
         mockMvc.perform(get("/articles").with(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void answersTheCorrectedArticle() throws Exception {
+        var session = member();
+        UUID id = UUID.randomUUID();
+        when(editingArticles.edit(ALEX_ID, id, "Cola", Aisle.GROCERY))
+                .thenReturn(new Article(id, UUID.randomUUID(), "Cola", Aisle.GROCERY, Unit.PACK, "paquet", 2, 7));
+
+        mockMvc.perform(patch("/articles/" + id)
+                        .with(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Cola\",\"aisle\":\"grocery\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.name").value("Cola"))
+                .andExpect(jsonPath("$.aisle").value("grocery"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"name\":null,\"aisle\":null}",
+                "{\"name\":\"\"}",
+                "{\"name\":\"   \"}",
+                "{\"aisle\":\"cellar\"}",
+                "{\"aisle\":\"\"}",
+                "{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+            })
+    void refusesAChangeThatIsNotValid(String body) throws Exception {
+        var session = member();
+
+        mockMvc.perform(patch("/articles/" + UUID.randomUUID())
+                        .with(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(editingArticles);
+    }
+
+    @Test
+    void removesAnArticle() throws Exception {
+        var session = member();
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/articles/" + id).with(session).with(csrf())).andExpect(status().isNoContent());
+
+        verify(removingArticles).removeArticle(ALEX_ID, id);
+    }
+
+    @Test
+    void answersNotFoundForAnUnknownArticle() throws Exception {
+        var session = member();
+        UUID id = UUID.randomUUID();
+        doThrow(new ArticleNotFoundException()).when(removingArticles).removeArticle(ALEX_ID, id);
+
+        mockMvc.perform(delete("/articles/" + id).with(session).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("article-not-found"));
     }
 }

@@ -14,7 +14,8 @@ public record ListEvent(
         LIST_CHANGED("list-changed"),
         RECIPES_CHANGED("recipes-changed"),
         MENU_CHANGED("menu-changed"),
-        STORE_CHANGED("store-changed");
+        STORE_CHANGED("store-changed"),
+        CATALOGUE_CHANGED("catalogue-changed");
 
         private final String code;
 

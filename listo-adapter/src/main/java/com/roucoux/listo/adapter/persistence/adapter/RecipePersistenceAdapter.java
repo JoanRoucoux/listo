@@ -46,6 +46,11 @@ class RecipePersistenceAdapter implements RecipeRepositoryPort {
     }
 
     @Override
+    public boolean usesArticle(UUID householdId, UUID articleId) {
+        return recipes.usesArticle(householdId, articleId);
+    }
+
+    @Override
     public List<Recipe> findRecipes(UUID householdId) {
         return toRecipes(recipes.findByHouseholdIdAndRemovedAtIsNull(householdId));
     }

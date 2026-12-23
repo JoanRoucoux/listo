@@ -67,6 +67,7 @@ public class RecipeService
             Map.of(Unit.PIECE, 1, Unit.WEIGHT, 250, Unit.VOLUME, 50, Unit.PACK, 1);
 
     private final MemberRepositoryPort members;
+    private final CatalogueChanges catalogue;
     private final HouseholdRepositoryPort households;
     private final ArticleRepositoryPort articles;
     private final RecipeRepositoryPort recipes;
@@ -98,6 +99,7 @@ public class RecipeService
         this.meals = meals;
         this.clock = clock;
         this.zone = zone;
+        this.catalogue = new CatalogueChanges(articles, lists, recipes, events, clock);
     }
 
     @Override
@@ -135,7 +137,8 @@ public class RecipeService
                         clock.instant(),
                         List.of(),
                         List.of()),
-                draft);
+                draft,
+                author);
         recipes.save(recipe);
         if (draft.mutationId() != null) {
             recipes.markCreatedBy(recipe.id(), draft.mutationId());
@@ -148,7 +151,7 @@ public class RecipeService
     public RecipeView update(UUID memberId, UUID recipeId, RecipeDraft draft) {
         Member author = locked(memberId);
         Recipe current = found(author.householdId(), recipeId);
-        Recipe updated = written(current, draft);
+        Recipe updated = written(current, draft, author);
         if (updated.equals(current)) {
             return view(current);
         }
@@ -206,7 +209,7 @@ public class RecipeService
         return view(recipe);
     }
 
-    private Recipe written(Recipe recipe, RecipeDraft draft) {
+    private Recipe written(Recipe recipe, RecipeDraft draft, Member author) {
         String name = Names.normalize(draft.name());
         if (ArticleName.fold(name).isEmpty()) {
             throw new InvalidNameException();
@@ -214,7 +217,7 @@ public class RecipeService
         String source = source(draft.sourceUrl());
         List<String> steps = draft.steps().stream().map(RecipeService::step).toList();
         List<Ingredient> ingredients = draft.ingredients().stream()
-                .map(ingredient -> ingredient(recipe.householdId(), ingredient))
+                .map(ingredient -> ingredient(author, ingredient))
                 .toList();
         return new Recipe(
                 recipe.id(),
@@ -230,25 +233,28 @@ public class RecipeService
                 steps);
     }
 
-    private Ingredient ingredient(UUID householdId, IngredientDraft draft) {
+    private Ingredient ingredient(Member author, IngredientDraft draft) {
         BigDecimal amount = draft.amount();
         if ((draft.articleId() == null) == (draft.article() == null)
                 || amount != null && amount.stripTrailingZeros().scale() > 2) {
             throw new InvalidRequestException();
         }
         Article article = draft.articleId() != null
-                ? articles.findArticle(householdId, draft.articleId()).orElseThrow(ArticleNotFoundException::new)
-                : reusedOrNew(householdId, draft);
+                ? articles.findArticle(author.householdId(), draft.articleId())
+                        .orElseThrow(ArticleNotFoundException::new)
+                : reusedOrNew(author, draft);
         return new Ingredient(article.id(), draft.measure(), amount);
     }
 
-    private Article reusedOrNew(UUID householdId, IngredientDraft draft) {
-        Article wanted = Article.create(householdId, draft.article());
-        return articles.findArticleNamed(householdId, wanted.name()).orElseGet(() -> {
-            Article article = wanted.usuallyTaken(USUAL_QUANTITIES.get(wanted.unit()));
-            articles.save(article);
-            return article;
-        });
+    private Article reusedOrNew(Member author, IngredientDraft draft) {
+        Article wanted = Article.create(author.householdId(), draft.article());
+        return articles.findArticleNamed(author.householdId(), wanted.name())
+                .or(() -> catalogue.bringBack(author, wanted, null))
+                .orElseGet(() -> {
+                    Article article = wanted.usuallyTaken(USUAL_QUANTITIES.get(wanted.unit()));
+                    articles.save(article);
+                    return article;
+                });
     }
 
     private static String source(String address) {

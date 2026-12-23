@@ -7,6 +7,7 @@ import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,7 +25,7 @@ class ArticlePersistenceAdapter implements ArticleRepositoryPort {
 
     @Override
     public List<Article> findArticles(UUID householdId) {
-        return articles.findByHouseholdIdOrderByUsesDescFoldedNameAsc(householdId).stream()
+        return articles.findByHouseholdIdAndRemovedAtIsNullOrderByUsesDescFoldedNameAsc(householdId).stream()
                 .map(ArticlePersistenceAdapter::toArticle)
                 .toList();
     }
@@ -37,19 +38,43 @@ class ArticlePersistenceAdapter implements ArticleRepositoryPort {
     }
 
     @Override
+    public List<Article> findKeptArticlesById(UUID householdId, Collection<UUID> ids) {
+        return articles.findByHouseholdIdAndIdInAndRemovedAtIsNull(householdId, ids).stream()
+                .map(ArticlePersistenceAdapter::toArticle)
+                .toList();
+    }
+
+    @Override
     public Optional<Article> findArticle(UUID householdId, UUID id) {
         return articles.findByHouseholdIdAndId(householdId, id).map(ArticlePersistenceAdapter::toArticle);
     }
 
     @Override
     public Optional<Article> findArticleNamed(UUID householdId, String name) {
-        return articles.findByHouseholdIdAndFoldedName(householdId, ArticleName.fold(name))
+        return articles.findByHouseholdIdAndFoldedNameAndRemovedAtIsNull(householdId, ArticleName.fold(name))
                 .map(ArticlePersistenceAdapter::toArticle);
     }
 
     @Override
     public boolean hasArticleNamed(UUID householdId, String name) {
-        return articles.existsByHouseholdIdAndFoldedName(householdId, ArticleName.fold(name));
+        return articles.existsByHouseholdIdAndFoldedNameAndRemovedAtIsNull(householdId, ArticleName.fold(name));
+    }
+
+    @Override
+    public Optional<Article> findRemovedArticle(UUID householdId, String name, Unit unit) {
+        return articles.findFirstByHouseholdIdAndFoldedNameAndUnitAndRemovedAtNotNullOrderByRemovedAtDesc(
+                        householdId, ArticleName.fold(name), unit.code())
+                .map(ArticlePersistenceAdapter::toArticle);
+    }
+
+    @Override
+    public void removeArticle(UUID articleId, Instant removedAt) {
+        articles.markRemoved(articleId, removedAt);
+    }
+
+    @Override
+    public void restoreArticle(UUID articleId) {
+        articles.markKept(articleId);
     }
 
     @Override

@@ -20,6 +20,8 @@ public interface ShoppingListRepositoryPort {
 
     boolean hasFinished(UUID householdId);
 
+    List<ShoppingList> findActiveListsShowing(UUID householdId, UUID articleId);
+
     List<ShoppingList> findFinished(UUID storeId, int limit);
 
     List<ListItem> findTakenItems(Collection<UUID> listIds);

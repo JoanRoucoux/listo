@@ -73,6 +73,7 @@ final class InMemory
     final List<String> forgotten = new ArrayList<>();
     final MovingClock clock = new MovingClock();
     final Map<UUID, Article> articles = new LinkedHashMap<>();
+    final Map<UUID, Instant> removedArticles = new LinkedHashMap<>();
     final Map<UUID, ShoppingList> lists = new LinkedHashMap<>();
     final Map<UUID, ListItem> items = new LinkedHashMap<>();
     final Map<List<UUID>, Mutation> mutations = new LinkedHashMap<>();
@@ -265,7 +266,8 @@ final class InMemory
     @Override
     public List<Article> findArticles(UUID householdId) {
         return articles.values().stream()
-                .filter(article -> article.householdId().equals(householdId))
+                .filter(article ->
+                        article.householdId().equals(householdId) && !removedArticles.containsKey(article.id()))
                 .sorted(Comparator.comparingInt(Article::uses)
                         .reversed()
                         .thenComparing(article -> ArticleName.fold(article.name())))
@@ -274,9 +276,36 @@ final class InMemory
 
     @Override
     public List<Article> findArticlesById(UUID householdId, Collection<UUID> ids) {
+        return articles.values().stream()
+                .filter(article -> article.householdId().equals(householdId) && ids.contains(article.id()))
+                .toList();
+    }
+
+    @Override
+    public List<Article> findKeptArticlesById(UUID householdId, Collection<UUID> ids) {
         return findArticles(householdId).stream()
                 .filter(article -> ids.contains(article.id()))
                 .toList();
+    }
+
+    @Override
+    public Optional<Article> findRemovedArticle(UUID householdId, String name, Unit unit) {
+        return articles.values().stream()
+                .filter(article -> article.householdId().equals(householdId)
+                        && article.unit() == unit
+                        && removedArticles.containsKey(article.id())
+                        && ArticleName.fold(article.name()).equals(ArticleName.fold(name)))
+                .max(Comparator.comparing(article -> removedArticles.get(article.id())));
+    }
+
+    @Override
+    public void removeArticle(UUID articleId, Instant removedAt) {
+        removedArticles.put(articleId, removedAt);
+    }
+
+    @Override
+    public void restoreArticle(UUID articleId) {
+        removedArticles.remove(articleId);
     }
 
     @Override
@@ -307,6 +336,16 @@ final class InMemory
                 .filter(list -> list.storeId().equals(storeId) && list.finishedAt() == null)
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @Override
+    public List<ShoppingList> findActiveListsShowing(UUID householdId, UUID articleId) {
+        return lists.values().stream()
+                .filter(list ->
+                        list.finishedAt() == null && belongs(list, householdId) && !removed.containsKey(list.storeId()))
+                .filter(list -> findItems(list.id()).stream()
+                        .anyMatch(item -> item.articleId().equals(articleId)))
+                .toList();
     }
 
     @Override
@@ -436,6 +475,13 @@ final class InMemory
     public boolean hasRemovedRecipe(UUID householdId, UUID recipeId) {
         return removedRecipes.containsKey(recipeId)
                 && recipes.get(recipeId).householdId().equals(householdId);
+    }
+
+    @Override
+    public boolean usesArticle(UUID householdId, UUID articleId) {
+        return findRecipes(householdId).stream()
+                .anyMatch(recipe -> recipe.ingredients().stream()
+                        .anyMatch(ingredient -> ingredient.articleId().equals(articleId)));
     }
 
     @Override

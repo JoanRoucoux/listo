@@ -26,6 +26,7 @@ import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.time.Duration;
@@ -58,6 +59,7 @@ public class ShoppingListService
     private final ShoppingListRepositoryPort lists;
     private final ListRecipeRepositoryPort listRecipes;
     private final ListViews views;
+    private final CatalogueChanges catalogue;
     private final ListEventPort events;
     private final Clock clock;
 
@@ -67,6 +69,7 @@ public class ShoppingListService
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
             ListRecipeRepositoryPort listRecipes,
+            RecipeRepositoryPort recipes,
             ListEventPort events,
             Clock clock) {
         this.members = members;
@@ -76,6 +79,7 @@ public class ShoppingListService
         this.listRecipes = listRecipes;
         this.views = new ListViews(members, articles, lists, listRecipes);
         this.events = events;
+        this.catalogue = new CatalogueChanges(articles, lists, recipes, events, clock);
         this.clock = clock;
     }
 
@@ -92,13 +96,14 @@ public class ShoppingListService
                 memberId,
                 storeId,
                 mutationId,
-                householdId -> articles.findArticle(householdId, articleId).orElseThrow(ArticleNotFoundException::new),
+                active -> articles.findArticle(active.householdId(), articleId)
+                        .orElseThrow(ArticleNotFoundException::new),
                 quantity);
     }
 
     @Override
     public ItemChange add(UUID memberId, UUID storeId, UUID mutationId, NewArticle article, int quantity) {
-        return add(memberId, storeId, mutationId, householdId -> newArticle(householdId, article), quantity);
+        return add(memberId, storeId, mutationId, active -> newArticle(active, article), quantity);
     }
 
     @Override
@@ -166,7 +171,8 @@ public class ShoppingListService
         return views.content(active.householdId(), next);
     }
 
-    private ItemChange add(UUID memberId, UUID storeId, UUID mutationId, Function<UUID, Article> wanted, int quantity) {
+    private ItemChange add(
+            UUID memberId, UUID storeId, UUID mutationId, Function<Active, Article> wanted, int quantity) {
         Member author = locked(memberId);
         Active active = active(
                 author, Stores.target(households, author.householdId(), storeId).id());
@@ -178,7 +184,7 @@ public class ShoppingListService
         if (lists.hasMutation(householdId, mutationId)) {
             return new ItemChange(active.list(), null);
         }
-        Article article = wanted.apply(householdId).used(quantity);
+        Article article = wanted.apply(active).used(quantity);
         articles.save(article);
         Instant now = clock.instant();
         Optional<ListItem> existing = active.item(item -> item.articleId().equals(article.id()));
@@ -285,12 +291,14 @@ public class ShoppingListService
         return new ItemChange(active.list(), line);
     }
 
-    private Article newArticle(UUID householdId, NewArticle wanted) {
-        Article article = Article.create(householdId, wanted);
-        if (articles.hasArticleNamed(householdId, article.name())) {
+    private Article newArticle(Active active, NewArticle wanted) {
+        Article article = Article.create(active.householdId(), wanted);
+        if (articles.hasArticleNamed(active.householdId(), article.name())) {
             throw new ArticleExistsException();
         }
-        return article;
+        return catalogue
+                .bringBack(active.author(), article, active.list().storeId())
+                .orElse(article);
     }
 
     private Member locked(UUID memberId) {

@@ -35,6 +35,13 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
     }
 
     @Override
+    public List<ShoppingList> findActiveListsShowing(UUID householdId, UUID articleId) {
+        return lists.findActiveShowing(householdId, articleId).stream()
+                .map(ShoppingListPersistenceAdapter::toList)
+                .toList();
+    }
+
+    @Override
     public ShoppingList findActive(UUID storeId) {
         return lists.findByStoreIdAndFinishedAtIsNull(storeId)
                 .map(ShoppingListPersistenceAdapter::toList)

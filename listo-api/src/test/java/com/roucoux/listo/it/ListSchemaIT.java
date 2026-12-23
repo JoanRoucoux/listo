@@ -78,6 +78,22 @@ class ListSchemaIT extends ApplicationSupport {
     }
 
     @Test
+    void keepsOneArticlePerFoldedNameAmongThoseNotRemoved() {
+        UUID household = household();
+        removed(article(household, "cidre"));
+        removed(article(household, "cidre"));
+        article(household, "cidre");
+
+        assertThatThrownBy(() -> article(household, "cidre")).hasMessageContaining("article_household_folded_name_key");
+    }
+
+    private void removed(UUID article) {
+        jdbc.sql("update article set removed_at = now() where id = ?")
+                .param(article)
+                .update();
+    }
+
+    @Test
     void keepsOneStorePerFoldedNameAmongThoseNotRemoved() {
         UUID household = household();
         namedStore(household, "lidl", true);

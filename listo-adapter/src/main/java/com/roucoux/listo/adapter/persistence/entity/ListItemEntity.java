@@ -34,6 +34,9 @@ public class ListItemEntity {
 
     private Instant takenAt;
 
+    @Column(nullable = false)
+    private int carried;
+
     protected ListItemEntity() {}
 
     public ListItemEntity(
@@ -44,7 +47,8 @@ public class ListItemEntity {
             UUID addedBy,
             Instant addedAt,
             UUID takenBy,
-            Instant takenAt) {
+            Instant takenAt,
+            int carried) {
         this.id = id;
         this.listId = listId;
         this.articleId = articleId;
@@ -53,6 +57,7 @@ public class ListItemEntity {
         this.addedAt = addedAt;
         this.takenBy = takenBy;
         this.takenAt = takenAt;
+        this.carried = carried;
     }
 
     public UUID id() {
@@ -85,5 +90,9 @@ public class ListItemEntity {
 
     public Instant takenAt() {
         return takenAt;
+    }
+
+    public int carried() {
+        return carried;
     }
 }

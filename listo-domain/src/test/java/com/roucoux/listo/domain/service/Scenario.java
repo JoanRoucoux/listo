@@ -5,6 +5,7 @@ import com.roucoux.listo.domain.model.Completion;
 import com.roucoux.listo.domain.model.IssuedInvitation;
 import com.roucoux.listo.domain.model.Member;
 import java.security.SecureRandom;
+import java.time.ZoneId;
 import java.util.List;
 
 final class Scenario {
@@ -21,7 +22,12 @@ final class Scenario {
     final ShoppingListService lists = new ShoppingListService(store, store, store, store, store, store, store.clock);
     final ListAdditionService additions =
             new ListAdditionService(store, store, store, store, store, store, store, store.clock);
-    final RecipeService recipes = new RecipeService(store, store, store, store, store, store, store, store.clock);
+    static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
+    final RecipeService recipes =
+            new RecipeService(store, store, store, store, store, store, store, store, store.clock, PARIS);
+    final HistoryService history = new HistoryService(store, store, store, store);
+    final MenuService menus = new MenuService(store, store, store, store, store, store.clock, PARIS);
     final PasskeyService passkeys = new PasskeyService(store, store);
     final SessionService sessions = new SessionService(store, store, store, store);
     final RegistrationService registrations = new RegistrationService(store, store);

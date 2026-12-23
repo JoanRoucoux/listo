@@ -13,6 +13,7 @@ import com.roucoux.listo.domain.model.IngredientDraft;
 import com.roucoux.listo.domain.model.IngredientView;
 import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.Meal;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Names;
 import com.roucoux.listo.domain.model.Recipe;
@@ -20,6 +21,7 @@ import com.roucoux.listo.domain.model.RecipeDraft;
 import com.roucoux.listo.domain.model.RecipeView;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Unit;
+import com.roucoux.listo.domain.model.Week;
 import com.roucoux.listo.domain.port.in.CookRecipeUseCase;
 import com.roucoux.listo.domain.port.in.CreateRecipeUseCase;
 import com.roucoux.listo.domain.port.in.ListRecipesUseCase;
@@ -29,6 +31,7 @@ import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
+import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
@@ -36,10 +39,14 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -66,7 +73,9 @@ public class RecipeService
     private final ListRecipeRepositoryPort listRecipes;
     private final ShoppingListRepositoryPort lists;
     private final ListEventPort events;
+    private final MealRepositoryPort meals;
     private final Clock clock;
+    private final ZoneId zone;
 
     public RecipeService(
             MemberRepositoryPort members,
@@ -76,7 +85,9 @@ public class RecipeService
             ListRecipeRepositoryPort listRecipes,
             ShoppingListRepositoryPort lists,
             ListEventPort events,
-            Clock clock) {
+            MealRepositoryPort meals,
+            Clock clock,
+            ZoneId zone) {
         this.members = members;
         this.households = households;
         this.articles = articles;
@@ -84,7 +95,9 @@ public class RecipeService
         this.listRecipes = listRecipes;
         this.lists = lists;
         this.events = events;
+        this.meals = meals;
         this.clock = clock;
+        this.zone = zone;
     }
 
     @Override
@@ -132,7 +145,11 @@ public class RecipeService
         }
         recipes.save(updated);
         announce(author);
-        if (!updated.name().equals(current.name())) {
+        boolean renamed = !updated.name().equals(current.name());
+        if ((renamed || updated.servings() != current.servings()) && meals.hasMealsOf(author.householdId(), recipeId)) {
+            announce(author, ListEvent.Type.MENU_CHANGED);
+        }
+        if (renamed) {
             changeListsWith(author, recipeId);
         }
         return view(updated);
@@ -153,12 +170,24 @@ public class RecipeService
     }
 
     @Override
-    public RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId) {
+    public RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId, UUID mealId) {
         Member author = locked(memberId);
         Recipe recipe = found(author.householdId(), recipeId);
         if (!recipes.hasCooking(author.householdId(), mutationId)) {
-            recipes.saveCooking(author.householdId(), recipeId, memberId, clock.instant(), mutationId);
+            Instant now = clock.instant();
+            Optional<Meal> marked = mealToMark(author.householdId(), recipeId, mealId, now);
+            marked.ifPresent(meal -> meals.save(meal.cooked(now)));
+            recipes.saveCooking(
+                    author.householdId(),
+                    recipeId,
+                    memberId,
+                    now,
+                    mutationId,
+                    marked.map(Meal::id).orElse(null));
             announce(author);
+            if (marked.isPresent()) {
+                announce(author, ListEvent.Type.MENU_CHANGED);
+            }
         }
         return view(recipe);
     }
@@ -283,9 +312,26 @@ public class RecipeService
         }
     }
 
+    private Optional<Meal> mealToMark(UUID householdId, UUID recipeId, UUID mealId, Instant now) {
+        Optional<Meal> wanted;
+        if (mealId != null) {
+            wanted = meals.findMeal(householdId, mealId)
+                    .filter(meal -> meal.recipeId().equals(recipeId));
+        } else {
+            LocalDate today = LocalDate.ofInstant(now, zone);
+            wanted = meals.findMeals(householdId, Week.of(today).monday(), today).stream()
+                    .filter(meal -> meal.recipeId().equals(recipeId) && meal.cookedAt() == null)
+                    .min(Comparator.comparing(Meal::day).thenComparing(Meal::slot));
+        }
+        return wanted.filter(meal -> meal.cookedAt() == null);
+    }
+
     private void announce(Member author) {
-        events.publish(
-                new ListEvent(ListEvent.Type.RECIPES_CHANGED, author.householdId(), null, author, null, null, null));
+        announce(author, ListEvent.Type.RECIPES_CHANGED);
+    }
+
+    private void announce(Member author, ListEvent.Type type) {
+        events.publish(new ListEvent(type, author.householdId(), null, author, null, null, null));
     }
 
     private Member locked(UUID memberId) {

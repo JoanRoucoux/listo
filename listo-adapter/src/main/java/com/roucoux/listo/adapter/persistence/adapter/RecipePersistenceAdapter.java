@@ -11,6 +11,7 @@ import com.roucoux.listo.adapter.persistence.repository.RecipeStepJpaRepository;
 import com.roucoux.listo.domain.model.Cookings;
 import com.roucoux.listo.domain.model.Ingredient;
 import com.roucoux.listo.domain.model.Measure;
+import com.roucoux.listo.domain.model.PlannedRecipe;
 import com.roucoux.listo.domain.model.Recipe;
 import com.roucoux.listo.domain.model.RecipeLabel;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
@@ -58,6 +59,13 @@ class RecipePersistenceAdapter implements RecipeRepositoryPort {
     @Override
     public boolean hasRemovedRecipe(UUID householdId, UUID recipeId) {
         return recipes.existsByIdAndHouseholdIdAndRemovedAtNotNull(recipeId, householdId);
+    }
+
+    @Override
+    public List<PlannedRecipe> findPlanned(UUID householdId, Collection<UUID> recipeIds) {
+        return recipes.findByHouseholdIdAndIdIn(householdId, recipeIds).stream()
+                .map(found -> new PlannedRecipe(found.id(), found.name(), found.servings(), found.removedAt() != null))
+                .toList();
     }
 
     @Override
@@ -115,8 +123,10 @@ class RecipePersistenceAdapter implements RecipeRepositoryPort {
     }
 
     @Override
-    public void saveCooking(UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId) {
-        cookings.save(new CookingEntity(UUID.randomUUID(), householdId, recipeId, cookedBy, cookedAt, mutationId));
+    public void saveCooking(
+            UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId, UUID mealId) {
+        cookings.save(
+                new CookingEntity(UUID.randomUUID(), householdId, recipeId, cookedBy, cookedAt, mutationId, mealId));
     }
 
     private List<Recipe> toRecipes(List<RecipeEntity> found) {

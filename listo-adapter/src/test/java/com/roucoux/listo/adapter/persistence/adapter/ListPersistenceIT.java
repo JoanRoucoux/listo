@@ -130,7 +130,7 @@ class ListPersistenceIT {
         lists.save(item.takenBy(alex.id(), NOW));
         assertThat(lists.findItems(first.id())).containsExactly(item.takenBy(alex.id(), NOW));
 
-        lists.save(first.finished(NOW));
+        lists.save(first.finished(NOW, 0, 0, 0));
         ShoppingList next = ShoppingList.open(store.id(), NOW);
         lists.save(next);
         lists.save(item.movedTo(next.id()));
@@ -223,7 +223,7 @@ class ListPersistenceIT {
         Store market = household();
         Store lidl = store(market.householdId(), "Lidl", NOW.plusSeconds(1), List.of());
         Member alex = member(market.householdId());
-        ShoppingList archived = ShoppingList.open(market.id(), NOW).finished(NOW);
+        ShoppingList archived = ShoppingList.open(market.id(), NOW).finished(NOW, 0, 0, 0);
         lists.save(archived);
         ShoppingList active = ShoppingList.open(market.id(), NOW);
         lists.save(active);

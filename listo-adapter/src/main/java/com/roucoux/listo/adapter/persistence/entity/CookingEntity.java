@@ -31,15 +31,19 @@ public class CookingEntity implements Persistable<UUID> {
     @Column(nullable = false)
     private UUID mutationId;
 
+    private UUID mealId;
+
     protected CookingEntity() {}
 
-    public CookingEntity(UUID id, UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId) {
+    public CookingEntity(
+            UUID id, UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId, UUID mealId) {
         this.id = id;
         this.householdId = householdId;
         this.recipeId = recipeId;
         this.cookedBy = cookedBy;
         this.cookedAt = cookedAt;
         this.mutationId = mutationId;
+        this.mealId = mealId;
     }
 
     public UUID id() {
@@ -64,6 +68,10 @@ public class CookingEntity implements Persistable<UUID> {
 
     public UUID mutationId() {
         return mutationId;
+    }
+
+    public UUID mealId() {
+        return mealId;
     }
 
     @Override

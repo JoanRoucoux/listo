@@ -234,7 +234,8 @@ class StoreServiceTest {
     @Test
     void finishesNothingForAListThatIsUnknownOrForeign() {
         UUID foreignList = UUID.randomUUID();
-        world.store.save(new ShoppingList(foreignList, neighbourStore(), 0, world.store.clock.instant(), null, null));
+        world.store.save(new ShoppingList(
+                foreignList, neighbourStore(), 0, world.store.clock.instant(), null, null, null, null, null));
         UUID own = world.lists.list(alex, null).list().id();
 
         for (UUID list : List.of(foreignList, UUID.randomUUID())) {

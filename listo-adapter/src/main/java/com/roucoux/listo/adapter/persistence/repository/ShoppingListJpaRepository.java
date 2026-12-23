@@ -1,10 +1,12 @@
 package com.roucoux.listo.adapter.persistence.repository;
 
 import com.roucoux.listo.adapter.persistence.entity.ShoppingListEntity;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +14,21 @@ import org.springframework.data.repository.query.Param;
 public interface ShoppingListJpaRepository extends JpaRepository<ShoppingListEntity, UUID> {
 
     record Left(UUID storeId, long items) {}
+
+    record Timed(Instant startedAt, Instant finishedAt) {}
+
+    List<ShoppingListEntity> findByStoreIdAndFinishedAtNotNullOrderByFinishedAtDescIdDesc(UUID storeId, Limit limit);
+
+    @Query("""
+            select new com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository$Timed(
+                l.startedAt, l.finishedAt)
+            from ShoppingListEntity l, StoreEntity s
+            where s.id = l.storeId and s.householdId = :householdId
+                and l.startedAt is not null and l.finishedAt is not null
+                and (select count(i) from ListItemEntity i where i.listId = l.id and i.takenAt is not null)
+                    >= :minimumTaken
+            """)
+    List<Timed> findTimed(@Param("householdId") UUID householdId, @Param("minimumTaken") long minimumTaken);
 
     Optional<ShoppingListEntity> findByStoreIdAndFinishedAtIsNull(UUID storeId);
 

@@ -68,7 +68,8 @@ class RecipeController implements RecipeApi {
 
     @Override
     public ResponseEntity<Recipe> cookRecipe(UUID recipeId, CookingReport report) {
-        return ResponseEntity.ok(mapper.toRecipe(recipes.cook(memberId(), recipeId, report.getMutationId())));
+        return ResponseEntity.ok(
+                mapper.toRecipe(recipes.cook(memberId(), recipeId, report.getMutationId(), report.getMealId())));
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.roucoux.listo.adapter.persistence.repository.AppliedMutationJpaReposi
 import com.roucoux.listo.adapter.persistence.repository.ListItemJpaRepository;
 import com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository;
 import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.Shopping;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -55,6 +57,27 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
     }
 
     @Override
+    public List<ShoppingList> findFinished(UUID storeId, int limit) {
+        return lists.findByStoreIdAndFinishedAtNotNullOrderByFinishedAtDescIdDesc(storeId, Limit.of(limit)).stream()
+                .map(ShoppingListPersistenceAdapter::toList)
+                .toList();
+    }
+
+    @Override
+    public List<ListItem> findTakenItems(Collection<UUID> listIds) {
+        return items.findByListIdInAndTakenAtNotNullOrderByAddedAtAscIdAsc(listIds).stream()
+                .map(ShoppingListPersistenceAdapter::toItem)
+                .toList();
+    }
+
+    @Override
+    public List<Shopping> findTimed(UUID householdId, int minimumTaken) {
+        return lists.findTimed(householdId, minimumTaken).stream()
+                .map(timed -> new Shopping(timed.startedAt(), timed.finishedAt()))
+                .toList();
+    }
+
+    @Override
     public Map<UUID, Integer> countLeft(Collection<UUID> storeIds) {
         return lists.countLeft(storeIds).stream()
                 .collect(Collectors.toMap(
@@ -64,16 +87,21 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
     @Override
     public List<ListItem> findItems(UUID listId) {
         return items.findByListIdOrderByAddedAtAscIdAsc(listId).stream()
-                .map(found -> new ListItem(
-                        found.id(),
-                        found.listId(),
-                        found.articleId(),
-                        found.quantity(),
-                        found.addedBy(),
-                        found.addedAt(),
-                        found.takenBy(),
-                        found.takenAt()))
+                .map(ShoppingListPersistenceAdapter::toItem)
                 .toList();
+    }
+
+    private static ListItem toItem(ListItemEntity found) {
+        return new ListItem(
+                found.id(),
+                found.listId(),
+                found.articleId(),
+                found.quantity(),
+                found.addedBy(),
+                found.addedAt(),
+                found.takenBy(),
+                found.takenAt(),
+                found.carried());
     }
 
     static ShoppingList toList(ShoppingListEntity found) {
@@ -83,13 +111,24 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                 found.revision(),
                 found.createdAt(),
                 found.startedAt(),
-                found.finishedAt());
+                found.finishedAt(),
+                found.carried(),
+                found.carriedAgain(),
+                found.completeRecipes());
     }
 
     @Override
     public void save(ShoppingList list) {
         lists.saveAndFlush(new ShoppingListEntity(
-                list.id(), list.storeId(), list.revision(), list.createdAt(), list.startedAt(), list.finishedAt()));
+                list.id(),
+                list.storeId(),
+                list.revision(),
+                list.createdAt(),
+                list.startedAt(),
+                list.finishedAt(),
+                list.carried(),
+                list.carriedAgain(),
+                list.completeRecipes()));
     }
 
     @Override
@@ -102,7 +141,8 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                 item.addedBy(),
                 item.addedAt(),
                 item.takenBy(),
-                item.takenAt()));
+                item.takenAt(),
+                item.carried()));
     }
 
     @Override

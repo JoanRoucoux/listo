@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -147,13 +148,17 @@ public class ShoppingListService
             return views.content(active.householdId(), list);
         }
         Instant now = clock.instant();
-        ShoppingList archived = list.finished(now);
-        lists.save(archived);
-        ShoppingList next = ShoppingList.open(list.storeId(), now);
-        lists.save(next);
         List<ListItem> carried = active.items().stream()
                 .filter(item -> !item.isTaken() && !forgottenItemIds.contains(item.id()))
                 .toList();
+        ShoppingList archived = list.finished(
+                now,
+                carried.size(),
+                (int) carried.stream().filter(item -> item.carried() > 0).count(),
+                completeRecipes(active));
+        lists.save(archived);
+        ShoppingList next = ShoppingList.open(list.storeId(), now);
+        lists.save(next);
         carryRecipes(list.id(), next.id(), carried);
         carried.forEach(item -> lists.save(item.movedTo(next.id())));
         lists.deleteMutationsBefore(active.householdId(), now.minus(MUTATIONS_KEPT));
@@ -248,6 +253,18 @@ public class ShoppingListService
                 listRecipes.saveShare(new Share(item.id(), share.recipeId(), lowered));
             }
         }
+    }
+
+    private int completeRecipes(Active active) {
+        Set<UUID> left = active.items().stream()
+                .filter(item -> !item.isTaken())
+                .map(ListItem::id)
+                .collect(Collectors.toSet());
+        Map<UUID, List<Share>> brought =
+                listRecipes.findShares(active.list().id()).stream().collect(Collectors.groupingBy(Share::recipeId));
+        return (int) brought.values().stream()
+                .filter(shares -> shares.stream().noneMatch(share -> left.contains(share.itemId())))
+                .count();
     }
 
     private void carryRecipes(UUID finishedId, UUID nextId, List<ListItem> carried) {

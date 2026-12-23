@@ -9,12 +9,14 @@ import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
+import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipePagePort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.security.SecureRandom;
+import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
 class DomainConfigTest {
@@ -29,6 +31,7 @@ class DomainConfigTest {
     private final ListRecipeRepositoryPort listRecipes = mock();
     private final RecipeRepositoryPort recipes = mock();
     private final RecipePagePort pages = mock();
+    private final MealRepositoryPort meals = mock();
 
     @Test
     void wiresTheDomainServices() {
@@ -68,7 +71,22 @@ class DomainConfigTest {
                 .isNotNull();
         RecipeDomainConfig cooking = new RecipeDomainConfig();
         assertThat(cooking.recipeService(
-                        members, households, articles, recipes, listRecipes, lists, events, time.clock()))
+                        members,
+                        households,
+                        articles,
+                        recipes,
+                        listRecipes,
+                        lists,
+                        events,
+                        meals,
+                        time.clock(),
+                        time.zone()))
+                .isNotNull();
+        assertThat(time.zone()).isEqualTo(ZoneId.of("Europe/Paris"));
+        assertThat(new MenuDomainConfig()
+                        .menuService(members, households, meals, recipes, events, time.clock(), time.zone()))
+                .isNotNull();
+        assertThat(new HistoryDomainConfig().historyService(members, households, articles, lists))
                 .isNotNull();
         assertThat(cooking.recipeImportService(members, articles, pages)).isNotNull();
     }

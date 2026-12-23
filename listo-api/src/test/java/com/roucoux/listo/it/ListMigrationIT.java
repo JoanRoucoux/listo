@@ -69,11 +69,17 @@ class ListMigrationIT {
                     .update();
             connection.commit();
 
-            liquibase.rollback(2, new Contexts().toString());
+            liquibase.rollback(4, new Contexts().toString());
 
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_name in ('recipe',"
                                     + " 'recipe_ingredient', 'recipe_step', 'cooking', 'list_recipe',"
-                                    + " 'list_item_recipe', 'cupboard_check')")
+                                    + " 'list_item_recipe', 'cupboard_check', 'meal')")
+                            .query(Integer.class)
+                            .single())
+                    .isZero();
+
+            assertThat(jdbc.sql("select count(*) from information_schema.columns where column_name in"
+                                    + " ('carried', 'carried_again', 'complete_recipes', 'meal_id', 'planned_at')")
                             .query(Integer.class)
                             .single())
                     .isZero();

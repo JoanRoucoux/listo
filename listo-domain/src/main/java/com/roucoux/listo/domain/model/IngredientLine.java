@@ -66,7 +66,7 @@ public record IngredientLine(String name, Measure measure, BigDecimal amount) {
 
     private static final Pattern BARE_TIMES = pattern("^[x×]\\s+(?!\\d)");
 
-    private static final Pattern GRAMS_AFTER_KILOS = pattern("^(\\d{3})(?:\\s*+(?:grammes?|grs?|g))?+(?=$|\\s)");
+    private static final Pattern GRAMS_AFTER_KILOS = pattern("^(\\d{3})(?:\\s*+(?:grammes?|grs?|g))?+(?=$|\\s(?!%))");
 
     private static final Pattern LEVEL = pattern("^(?:rases?|bombées?)(?=\\s|d['’])\\s*");
 

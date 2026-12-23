@@ -55,7 +55,8 @@ class ListControllerTest extends ControllerSupport {
     private static final String ADDITION =
             "{\"mutationId\":\"" + MUTATION + "\",\"articleId\":\"" + ARTICLE + "\",\"quantity\":2}";
 
-    private static final ShoppingList ACTIVE = new ShoppingList(LIST, UUID.randomUUID(), 3, NOW, NOW, null);
+    private static final ShoppingList ACTIVE =
+            new ShoppingList(LIST, UUID.randomUUID(), 3, NOW, NOW, null, null, null, null);
 
     private ResultActions send(RequestPostProcessor session, String method, String path, String body) throws Exception {
         var request = request(HttpMethod.valueOf(method), path).with(session).with(csrf());
@@ -68,7 +69,8 @@ class ListControllerTest extends ControllerSupport {
     private static ListLine line(boolean taken) {
         Member alex = new Member(ALEX_ID, "Alex", "Alex", null, null, NOW, NOW);
         Article soda = new Article(ARTICLE, UUID.randomUUID(), "Soda", Aisle.DRINKS, Unit.PACK, "paquet", 2, 1);
-        ListItem item = new ListItem(ITEM, LIST, ARTICLE, 2, ALEX_ID, NOW, taken ? ALEX_ID : null, taken ? NOW : null);
+        ListItem item =
+                new ListItem(ITEM, LIST, ARTICLE, 2, ALEX_ID, NOW, taken ? ALEX_ID : null, taken ? NOW : null, 0);
         return new ListLine(item, soda, alex, taken ? alex : null, List.of());
     }
 
@@ -101,7 +103,7 @@ class ListControllerTest extends ControllerSupport {
         var session = member();
         when(reading.list(ALEX_ID, null))
                 .thenReturn(new ListContent(
-                        new ShoppingList(LIST, UUID.randomUUID(), 0, NOW, null, null),
+                        new ShoppingList(LIST, UUID.randomUUID(), 0, NOW, null, null, null, null, null),
                         false,
                         List.of(line(false)),
                         List.of()));

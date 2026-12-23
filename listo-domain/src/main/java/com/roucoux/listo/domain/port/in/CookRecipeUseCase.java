@@ -5,5 +5,5 @@ import java.util.UUID;
 
 public interface CookRecipeUseCase {
 
-    RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId);
+    RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId, UUID mealId);
 }

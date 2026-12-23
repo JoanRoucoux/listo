@@ -5,5 +5,5 @@ import java.util.UUID;
 
 public interface GetStoreUseCase {
 
-    Store store(UUID memberId);
+    Store store(UUID memberId, UUID storeId);
 }

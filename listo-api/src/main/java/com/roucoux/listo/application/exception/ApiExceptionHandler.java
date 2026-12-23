@@ -6,6 +6,7 @@ import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.InvalidNameException;
 import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
 import com.roucoux.listo.domain.exception.business.PasskeyNotFoundException;
+import com.roucoux.listo.domain.exception.business.StoreNotFoundException;
 import com.roucoux.listo.domain.exception.technical.TechnicalException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -42,8 +43,8 @@ class ApiExceptionHandler {
         return ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler({ArticleNotFoundException.class, ItemNotFoundException.class})
-    ProblemDetail handleUnknownListEntry(BusinessException exception) {
+    @ExceptionHandler({ArticleNotFoundException.class, ItemNotFoundException.class, StoreNotFoundException.class})
+    ProblemDetail handleUnknownEntry(BusinessException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
         problem.setProperty("code", exception.code());
         return problem;

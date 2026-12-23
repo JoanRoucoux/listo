@@ -77,6 +77,25 @@ class ListSchemaIT extends ApplicationSupport {
         assertThatThrownBy(() -> item(list, article, member)).hasMessageContaining("list_item_list_article_key");
     }
 
+    @Test
+    void keepsOneStorePerFoldedNameAmongThoseNotRemoved() {
+        UUID household = household();
+        namedStore(household, "lidl", true);
+        namedStore(household, "lidl", true);
+        namedStore(household, "lidl", false);
+        namedStore(household(), "lidl", false);
+
+        assertThatThrownBy(() -> namedStore(household, "lidl", false))
+                .hasMessageContaining("store_household_folded_name_key");
+    }
+
+    private void namedStore(UUID household, String name, boolean removed) {
+        jdbc.sql("insert into store (id, household_id, name, folded_name, created_at, removed_at)"
+                        + " values (?, ?, ?, ?, now(), case when ? then now() end)")
+                .params(UUID.randomUUID(), household, name, name, removed)
+                .update();
+    }
+
     private UUID household() {
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into household values (?, 'Maison', now())").param(id).update();
@@ -85,8 +104,9 @@ class ListSchemaIT extends ApplicationSupport {
 
     private UUID store(UUID household) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into store values (?, ?, 'Marché', now())")
-                .params(id, household)
+        jdbc.sql("insert into store (id, household_id, name, folded_name, created_at)"
+                        + " values (?, ?, 'Marché', ?, now())")
+                .params(id, household, id.toString())
                 .update();
         return id;
     }

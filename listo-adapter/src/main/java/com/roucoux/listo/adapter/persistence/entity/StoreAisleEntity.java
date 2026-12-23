@@ -34,6 +34,10 @@ public class StoreAisleEntity {
         this.position = position;
     }
 
+    public UUID storeId() {
+        return storeId;
+    }
+
     public String aisle() {
         return aisle;
     }

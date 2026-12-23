@@ -24,13 +24,28 @@ public class StoreEntity {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(length = 80)
+    private String foldedName;
+
+    private Instant removedAt;
+
     protected StoreEntity() {}
 
-    public StoreEntity(UUID id, UUID householdId, String name, Instant createdAt) {
+    public StoreEntity(UUID id, UUID householdId, String name, String foldedName, Instant createdAt) {
         this.id = id;
         this.householdId = householdId;
         this.name = name;
+        this.foldedName = foldedName;
         this.createdAt = createdAt;
+    }
+
+    public void rename(String newName, String newFoldedName) {
+        name = newName;
+        foldedName = newFoldedName;
+    }
+
+    public void remove(Instant instant) {
+        removedAt = instant;
     }
 
     public UUID id() {
@@ -43,6 +58,10 @@ public class StoreEntity {
 
     public String name() {
         return name;
+    }
+
+    public String foldedName() {
+        return foldedName;
     }
 
     public Instant createdAt() {

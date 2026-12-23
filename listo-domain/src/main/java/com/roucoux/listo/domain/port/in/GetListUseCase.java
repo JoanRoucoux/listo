@@ -5,5 +5,5 @@ import java.util.UUID;
 
 public interface GetListUseCase {
 
-    ListContent list(UUID memberId);
+    ListContent list(UUID memberId, UUID storeId);
 }

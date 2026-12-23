@@ -7,5 +7,5 @@ import java.util.UUID;
 
 public interface OrderAislesUseCase {
 
-    Store order(UUID memberId, List<Aisle> aisles);
+    Store order(UUID memberId, UUID storeId, List<Aisle> aisles);
 }

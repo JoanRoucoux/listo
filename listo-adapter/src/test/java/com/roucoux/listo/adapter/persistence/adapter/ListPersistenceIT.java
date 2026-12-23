@@ -14,6 +14,7 @@ import com.roucoux.listo.domain.model.Unit;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -125,7 +126,7 @@ class ListPersistenceIT {
         lists.save(item);
 
         assertThat(lists.findActive(store.id())).isEqualTo(first);
-        assertThat(lists.hasFinished(store.id())).isFalse();
+        assertThat(lists.hasFinished(store.householdId())).isFalse();
         lists.save(item.takenBy(alex.id(), NOW));
         assertThat(lists.findItems(first.id())).containsExactly(item.takenBy(alex.id(), NOW));
 
@@ -137,7 +138,8 @@ class ListPersistenceIT {
         entities.clear();
 
         assertThat(lists.findActive(store.id())).isEqualTo(next);
-        assertThat(lists.hasFinished(store.id())).isTrue();
+        assertThat(lists.hasFinished(store.householdId())).isTrue();
+        assertThat(lists.hasFinished(household().householdId())).isFalse();
         assertThat(lists.findItems(first.id())).isEmpty();
         lists.deleteItem(item.id());
         assertThat(lists.findItems(next.id())).isEmpty();
@@ -160,18 +162,88 @@ class ListPersistenceIT {
     }
 
     @Test
-    void locksTheStoreAndReplacesItsAisles() {
+    void locksTheHouseholdAndReplacesTheAislesOfAStore() {
         Store store = household();
         entities.flush();
 
-        assertThat(households.lockStoreOf(store.householdId())).contains(store);
+        households.lock(store.householdId());
         households.replaceAisles(store.id(), List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS));
         entities.flush();
         entities.clear();
 
-        assertThat(households.findStoreOf(store.householdId()))
+        assertThat(households.findStore(store.householdId(), store.id()))
                 .map(Store::aisles)
                 .contains(List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS));
+    }
+
+    @Test
+    void listsTheStoresOfAHouseholdOldestFirstWithoutTheRemovedOnes() {
+        Store market = household();
+        Store lidl = store(market.householdId(), "Lidl", NOW.plusSeconds(2), List.of(Aisle.DRINKS));
+        Store corner = store(market.householdId(), "Épicerie", NOW.plusSeconds(1), List.of());
+        Store foreign = household();
+
+        assertThat(households.findStores(market.householdId())).containsExactly(market, corner, lidl);
+        assertThat(households.findStore(market.householdId(), foreign.id())).isEmpty();
+        households.rename(lidl.id(), "Lidl Gare");
+        households.remove(corner.id(), NOW);
+        entities.flush();
+        entities.clear();
+
+        assertThat(households.findStores(market.householdId()))
+                .extracting(Store::name)
+                .containsExactly("Marché", "Lidl Gare");
+        assertThat(households.findStore(market.householdId(), corner.id())).isEmpty();
+        assertThat(households.hasRemovedStore(market.householdId(), corner.id()))
+                .isTrue();
+        assertThat(households.hasRemovedStore(foreign.householdId(), corner.id()))
+                .isFalse();
+        assertThat(households.hasRemovedStore(market.householdId(), lidl.id())).isFalse();
+    }
+
+    @Test
+    void findsAListByItselfOrByAnItemInItsHouseholdOnly() {
+        Store market = household();
+        Store foreign = household();
+        Member alex = member(market.householdId());
+        Article cider = article(market.householdId(), "Cidre");
+        ShoppingList list = ShoppingList.open(market.id(), NOW);
+        lists.save(list);
+        ListItem item = ListItem.create(list.id(), cider.id(), 75, alex.id(), NOW);
+        lists.save(item);
+
+        assertThat(lists.findList(market.householdId(), list.id())).contains(list);
+        assertThat(lists.findListOfItem(market.householdId(), item.id())).contains(list);
+        assertThat(lists.findList(foreign.householdId(), list.id())).isEmpty();
+        assertThat(lists.findListOfItem(foreign.householdId(), item.id())).isEmpty();
+    }
+
+    @Test
+    void countsWhatIsStillToTakeOnTheActiveListOfEachStore() {
+        Store market = household();
+        Store lidl = store(market.householdId(), "Lidl", NOW.plusSeconds(1), List.of());
+        Member alex = member(market.householdId());
+        ShoppingList archived = ShoppingList.open(market.id(), NOW).finished(NOW);
+        lists.save(archived);
+        ShoppingList active = ShoppingList.open(market.id(), NOW);
+        lists.save(active);
+        lists.save(ShoppingList.open(lidl.id(), NOW));
+        ListItem cider = ListItem.create(
+                active.id(), article(market.householdId(), "Cidre").id(), 75, alex.id(), NOW);
+        lists.save(cider);
+        lists.save(ListItem.create(
+                        active.id(), article(market.householdId(), "Jus").id(), 75, alex.id(), NOW)
+                .takenBy(alex.id(), NOW));
+        lists.save(ListItem.create(
+                archived.id(), article(market.householdId(), "Eau").id(), 75, alex.id(), NOW));
+
+        assertThat(lists.countLeft(List.of(market.id(), lidl.id()))).containsExactly(Map.entry(market.id(), 1));
+    }
+
+    private Store store(UUID householdId, String name, Instant createdAt, List<Aisle> aisles) {
+        Store store = new Store(UUID.randomUUID(), householdId, name, createdAt, aisles);
+        households.save(store);
+        return store;
     }
 
     private Store household() {

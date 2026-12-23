@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
+import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.util.List;
 import java.util.UUID;
@@ -75,6 +76,124 @@ class ListConcurrencyIT extends ApplicationSupport {
         assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(200, 422);
         assertThat(count("select count(*) from article where folded_name = 'kefir'"))
                 .isEqualTo(1);
+    }
+
+    private String secondStore() throws Exception {
+        var created = alex.browser().post_("/stores", "{\"name\":\"Lidl\"}");
+        assertThat(created.getStatus()).isEqualTo(201);
+        return Browser.read(created, "$.id");
+    }
+
+    private String firstStore() throws Exception {
+        return Browser.read(alex.browser().get_("/stores"), "$[0].id");
+    }
+
+    @Test
+    void keepsBothUsesOfOneArticleAddedInTwoStoresAtOnce() throws Exception {
+        household();
+        String lidl = secondStore();
+        String milk = articleId(alex, "Lait");
+        doAnswer(Race.meeting()).when(lists).findItems(any());
+
+        var answers = Race.between(
+                () -> alex.browser().post_("/list/items", addition(UUID.randomUUID(), milk, 100)),
+                () -> sam.browser().post_("/list/items?storeId=" + lidl, addition(UUID.randomUUID(), milk, 50)));
+
+        assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactly(200, 200);
+        assertThat(count("select count(*) from list_item")).isEqualTo(2);
+        assertThat(count("select uses from article where name = 'Lait'")).isEqualTo(3);
+    }
+
+    @Test
+    void appliesOneMutationSentToTwoStoresAtOnce() throws Exception {
+        household();
+        String lidl = secondStore();
+        String body = newAddition(UUID.randomUUID(), "Kéfir", "drinks", "volume", 75);
+        doAnswer(Race.meeting()).when(lists).findMutatedArticle(any(), any());
+
+        var answers = Race.between(
+                () -> alex.browser().post_("/list/items", body),
+                () -> sam.browser().post_("/list/items?storeId=" + lidl, body));
+
+        assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactly(200, 200);
+        assertThat(count("select count(*) from list_item")).isEqualTo(1);
+        assertThat(count("select uses from article where folded_name = 'kefir'"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void neverAddsToAStoreThatIsBeingRemoved() throws Exception {
+        household();
+        String lidl = secondStore();
+        String milk = articleId(alex, "Lait");
+        AtomicReference<Future<?>> removing = new AtomicReference<>();
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            doAnswer(Race.during(() -> sam.browser().delete_("/stores/" + lidl), removing, thread))
+                    .when(lists)
+                    .findItems(any());
+
+            var added = alex.browser().post_("/list/items?storeId=" + lidl, addition(UUID.randomUUID(), milk, 1));
+
+            assertThat(added.getStatus()).isEqualTo(200);
+            var removed = (MockHttpServletResponse) removing.get().get(30, TimeUnit.SECONDS);
+            assertThat(removed.getStatus()).isEqualTo(204);
+            assertThat(count("select count(*) from list_item li join shopping_list l on l.id = li.list_id"
+                            + " join store s on s.id = l.store_id"
+                            + " where s.removed_at is not null and li.added_at <= s.removed_at"))
+                    .isEqualTo(1);
+        }
+    }
+
+    @Test
+    void createsOneStoreForTwoOfTheSameNameAtOnce() throws Exception {
+        household();
+        doAnswer(Race.meeting()).when(lists).save(any(ShoppingList.class));
+
+        var answers = Race.between(
+                () -> alex.browser().post_("/stores", "{\"name\":\"Épicerie\"}"),
+                () -> sam.browser().post_("/stores", "{\"name\":\"epicerie\"}"));
+
+        assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(201, 422);
+        assertThat(count("select count(*) from store where folded_name = 'epicerie'"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void keepsOneStoreWhenTheLastTwoAreRemovedAtOnce() throws Exception {
+        household();
+        String market = firstStore();
+        String lidl = secondStore();
+        doAnswer(Race.meeting()).when(lists).findActive(any());
+
+        var answers = Race.between(
+                () -> alex.browser().delete_("/stores/" + market),
+                () -> sam.browser().delete_("/stores/" + lidl));
+
+        assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(204, 422);
+        assertThat(count("select count(*) from store where removed_at is null")).isEqualTo(1);
+    }
+
+    @Test
+    void letsTheHouseholdInviteWhileAListIsBeingWritten() throws Exception {
+        household();
+        String milk = articleId(alex, "Lait");
+        AtomicReference<Future<?>> inviting = new AtomicReference<>();
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            doAnswer(invocation -> {
+                        inviting.set(thread.submit(() -> invitationOf(sam)));
+                        inviting.get().get(10, TimeUnit.SECONDS);
+                        return invocation.callRealMethod();
+                    })
+                    .when(lists)
+                    .findItems(any());
+
+            var added = alex.browser().post_("/list/items", addition(UUID.randomUUID(), milk, 1));
+
+            assertThat(added.getStatus()).isEqualTo(200);
+            assertThat(count("select count(*) from invitation where invited_by ="
+                            + " (select id from member where username = 'Sam')"))
+                    .isEqualTo(1);
+        }
     }
 
     @Test

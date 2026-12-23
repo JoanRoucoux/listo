@@ -33,6 +33,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 final class InMemory
         implements MemberRepositoryPort,
@@ -47,6 +49,8 @@ final class InMemory
     final Map<UUID, Invitation> invitations = new LinkedHashMap<>();
     final Map<UUID, Household> households = new LinkedHashMap<>();
     final Map<UUID, Store> stores = new LinkedHashMap<>();
+    final Map<UUID, Instant> removed = new LinkedHashMap<>();
+    final List<UUID> locks = new ArrayList<>();
     final Map<String, List<Passkey>> passkeys = new LinkedHashMap<>();
     final List<String> forgotten = new ArrayList<>();
     final MovingClock clock = new MovingClock();
@@ -158,10 +162,39 @@ final class InMemory
     }
 
     @Override
-    public Optional<Store> findStoreOf(UUID householdId) {
+    public void lock(UUID householdId) {
+        locks.add(householdId);
+    }
+
+    @Override
+    public List<Store> findStores(UUID householdId) {
         return stores.values().stream()
-                .filter(store -> store.householdId().equals(householdId))
+                .filter(store -> store.householdId().equals(householdId) && !removed.containsKey(store.id()))
+                .sorted(Comparator.comparing(Store::createdAt))
+                .toList();
+    }
+
+    @Override
+    public Optional<Store> findStore(UUID householdId, UUID storeId) {
+        return findStores(householdId).stream()
+                .filter(store -> store.id().equals(storeId))
                 .findFirst();
+    }
+
+    @Override
+    public boolean hasRemovedStore(UUID householdId, UUID storeId) {
+        return removed.containsKey(storeId) && stores.get(storeId).householdId().equals(householdId);
+    }
+
+    @Override
+    public void rename(UUID storeId, String name) {
+        Store store = stores.get(storeId);
+        stores.put(storeId, new Store(storeId, store.householdId(), name, store.createdAt(), store.aisles()));
+    }
+
+    @Override
+    public void remove(UUID storeId, Instant removedAt) {
+        removed.put(storeId, removedAt);
     }
 
     @Override
@@ -188,11 +221,6 @@ final class InMemory
     public void forgetUser(String username) {
         forgotten.add(username);
         passkeys.remove(username);
-    }
-
-    @Override
-    public Optional<Store> lockStoreOf(UUID householdId) {
-        return findStoreOf(householdId);
     }
 
     @Override
@@ -249,8 +277,32 @@ final class InMemory
     }
 
     @Override
-    public boolean hasFinished(UUID storeId) {
-        return lists.values().stream().anyMatch(list -> list.storeId().equals(storeId) && list.finishedAt() != null);
+    public boolean hasFinished(UUID householdId) {
+        return lists.values().stream().anyMatch(list -> list.finishedAt() != null && belongs(list, householdId));
+    }
+
+    @Override
+    public Optional<ShoppingList> findList(UUID householdId, UUID listId) {
+        return Optional.ofNullable(lists.get(listId)).filter(list -> belongs(list, householdId));
+    }
+
+    @Override
+    public Optional<ShoppingList> findListOfItem(UUID householdId, UUID itemId) {
+        return Optional.ofNullable(items.get(itemId)).flatMap(item -> findList(householdId, item.listId()));
+    }
+
+    @Override
+    public Map<UUID, Integer> countLeft(Collection<UUID> storeIds) {
+        return storeIds.stream()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        storeId -> (int) findItems(findActive(storeId).id()).stream()
+                                .filter(item -> !item.isTaken())
+                                .count()));
+    }
+
+    private boolean belongs(ShoppingList list, UUID householdId) {
+        return stores.get(list.storeId()).householdId().equals(householdId);
     }
 
     @Override

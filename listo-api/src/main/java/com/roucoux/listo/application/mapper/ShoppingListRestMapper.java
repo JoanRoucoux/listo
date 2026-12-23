@@ -52,6 +52,7 @@ public class ShoppingListRestMapper {
         var dto = new com.roucoux.listo.generated.model.ListEvent(
                 com.roucoux.listo.generated.model.ListEvent.TypeEnum.fromValue(
                         event.type().code()),
+                event.list().storeId(),
                 event.list().id(),
                 event.list().revision(),
                 toAuthor(event.author()));

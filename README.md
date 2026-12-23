@@ -1,6 +1,6 @@
 # Listo
 
-Listo, a shared grocery list for a household, followed live by its members (Server-Sent Events): Spring Boot backend in hexagonal architecture with these modules: **api, domain, adapter, schema**.
+Listo, shared grocery lists for a household, one per store, followed live by its members (Server-Sent Events): Spring Boot backend in hexagonal architecture with these modules: **api, domain, adapter, schema**.
 
 There is no parent pom: the root `pom.xml` only aggregates, and every module is a standalone Maven project parented by `spring-boot-starter-parent`. A module can be moved to its own repository as-is.
 

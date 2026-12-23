@@ -10,9 +10,12 @@ import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -32,19 +35,30 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
     @Override
     public ShoppingList findActive(UUID storeId) {
         return lists.findByStoreIdAndFinishedAtIsNull(storeId)
-                .map(found -> new ShoppingList(
-                        found.id(),
-                        found.storeId(),
-                        found.revision(),
-                        found.createdAt(),
-                        found.startedAt(),
-                        found.finishedAt()))
+                .map(ShoppingListPersistenceAdapter::toList)
                 .orElseThrow();
     }
 
     @Override
-    public boolean hasFinished(UUID storeId) {
-        return lists.existsByStoreIdAndFinishedAtNotNull(storeId);
+    public Optional<ShoppingList> findList(UUID householdId, UUID listId) {
+        return lists.findOfHousehold(householdId, listId).map(ShoppingListPersistenceAdapter::toList);
+    }
+
+    @Override
+    public Optional<ShoppingList> findListOfItem(UUID householdId, UUID itemId) {
+        return lists.findHolding(householdId, itemId).map(ShoppingListPersistenceAdapter::toList);
+    }
+
+    @Override
+    public boolean hasFinished(UUID householdId) {
+        return lists.hasFinished(householdId);
+    }
+
+    @Override
+    public Map<UUID, Integer> countLeft(Collection<UUID> storeIds) {
+        return lists.countLeft(storeIds).stream()
+                .collect(Collectors.toMap(
+                        ShoppingListJpaRepository.Left::storeId, left -> Math.toIntExact(left.items())));
     }
 
     @Override
@@ -60,6 +74,16 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                         found.takenBy(),
                         found.takenAt()))
                 .toList();
+    }
+
+    private static ShoppingList toList(ShoppingListEntity found) {
+        return new ShoppingList(
+                found.id(),
+                found.storeId(),
+                found.revision(),
+                found.createdAt(),
+                found.startedAt(),
+                found.finishedAt());
     }
 
     @Override

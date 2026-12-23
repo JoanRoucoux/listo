@@ -15,8 +15,8 @@ final class Scenario {
     final SecureRandom random = new SecureRandom();
     final EnrolmentService enrolment = new EnrolmentService(store, store, store, store, store.clock, random, FOUNDER);
     final RecoveryService recovery = new RecoveryService(store, random);
-    final HouseholdService household =
-            new HouseholdService(store, store, store, store, store, store, store.clock, random);
+    final HouseholdService household = new HouseholdService(store, store, store, store, store, store.clock, random);
+    final StoreService stores = new StoreService(store, store, store, store, store.clock);
     final CatalogueService catalogue = new CatalogueService(store, store);
     final ShoppingListService lists = new ShoppingListService(store, store, store, store, store, store.clock);
     final PasskeyService passkeys = new PasskeyService(store, store);

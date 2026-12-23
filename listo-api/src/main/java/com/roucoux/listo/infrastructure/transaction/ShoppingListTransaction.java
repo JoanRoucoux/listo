@@ -41,18 +41,18 @@ public class ShoppingListTransaction {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ListContent list(UUID memberId) {
-        return reading.list(memberId);
+    public ListContent list(UUID memberId, UUID storeId) {
+        return reading.list(memberId, storeId);
     }
 
     @Transactional
-    public ItemChange add(UUID memberId, UUID mutationId, UUID articleId, int quantity) {
-        return adding.add(memberId, mutationId, articleId, quantity);
+    public ItemChange add(UUID memberId, UUID storeId, UUID mutationId, UUID articleId, int quantity) {
+        return adding.add(memberId, storeId, mutationId, articleId, quantity);
     }
 
     @Transactional
-    public ItemChange add(UUID memberId, UUID mutationId, NewArticle article, int quantity) {
-        return adding.add(memberId, mutationId, article, quantity);
+    public ItemChange add(UUID memberId, UUID storeId, UUID mutationId, NewArticle article, int quantity) {
+        return adding.add(memberId, storeId, mutationId, article, quantity);
     }
 
     @Transactional

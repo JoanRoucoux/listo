@@ -18,6 +18,7 @@ import com.roucoux.listo.domain.port.in.ChangeItemUseCase;
 import com.roucoux.listo.domain.port.in.CompleteEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.CreateHouseholdUseCase;
 import com.roucoux.listo.domain.port.in.CreateInvitationUseCase;
+import com.roucoux.listo.domain.port.in.CreateStoreUseCase;
 import com.roucoux.listo.domain.port.in.DeletePasskeyUseCase;
 import com.roucoux.listo.domain.port.in.DescribeSessionUseCase;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
@@ -27,10 +28,13 @@ import com.roucoux.listo.domain.port.in.GetStoreUseCase;
 import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.domain.port.in.ListMembersUseCase;
 import com.roucoux.listo.domain.port.in.ListPasskeysUseCase;
+import com.roucoux.listo.domain.port.in.ListStoresUseCase;
 import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
 import com.roucoux.listo.domain.port.in.PreviewEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.RegisterPasskeyUseCase;
 import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
+import com.roucoux.listo.domain.port.in.RemoveStoreUseCase;
+import com.roucoux.listo.domain.port.in.RenameStoreUseCase;
 import com.roucoux.listo.domain.port.in.ReplaceRecoveryCodeUseCase;
 import com.roucoux.listo.domain.port.in.StartEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.StartRecoveryUseCase;
@@ -46,6 +50,7 @@ import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
+import com.roucoux.listo.infrastructure.transaction.StoreTransaction;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -78,7 +83,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     EnrolmentTransaction.class,
     AccountTransaction.class,
     HouseholdTransaction.class,
-    ShoppingListTransaction.class
+    ShoppingListTransaction.class,
+    StoreTransaction.class
 })
 abstract class ControllerSupport {
 
@@ -135,6 +141,18 @@ abstract class ControllerSupport {
 
     @MockitoBean
     GetStoreUseCase stores;
+
+    @MockitoBean
+    ListStoresUseCase listingStores;
+
+    @MockitoBean
+    CreateStoreUseCase creatingStores;
+
+    @MockitoBean
+    RenameStoreUseCase renaming;
+
+    @MockitoBean
+    RemoveStoreUseCase removingStores;
 
     @MockitoBean
     AddItemUseCase adding;

@@ -20,6 +20,10 @@ public record Article(
                 0);
     }
 
+    public Article usuallyTaken(int quantity) {
+        return new Article(id, householdId, name, aisle, unit, packWord, quantity, uses);
+    }
+
     public Article used(int quantity) {
         return new Article(id, householdId, name, aisle, unit, packWord, quantity, uses + 1);
     }

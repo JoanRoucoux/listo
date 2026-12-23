@@ -34,6 +34,15 @@ public interface ShoppingListJpaRepository extends JpaRepository<ShoppingListEnt
     boolean hasFinished(@Param("householdId") UUID householdId);
 
     @Query("""
+            select l from ShoppingListEntity l, StoreEntity s
+            where s.id = l.storeId and s.householdId = :householdId and l.finishedAt is null
+                and exists (
+                    select 1 from ListItemEntity i, ListItemRecipeEntity r
+                    where i.listId = l.id and r.itemId = i.id and r.recipeId = :recipeId)
+            """)
+    List<ShoppingListEntity> findActiveWith(@Param("householdId") UUID householdId, @Param("recipeId") UUID recipeId);
+
+    @Query("""
             select new com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository$Left(
                 l.storeId, count(i))
             from ShoppingListEntity l, ListItemEntity i

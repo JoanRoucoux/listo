@@ -1,0 +1,177 @@
+package com.roucoux.listo.domain.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
+import com.roucoux.listo.domain.model.Aisle;
+import com.roucoux.listo.domain.model.ImportedIngredient;
+import com.roucoux.listo.domain.model.ImportedRecipe;
+import com.roucoux.listo.domain.model.Measure;
+import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.ScrapedRecipe;
+import com.roucoux.listo.domain.model.Unit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class RecipeImportServiceTest {
+
+    private final Scenario world = new Scenario();
+    private final UUID alex = world.founderWithHousehold("Alex").member().id();
+    private final List<String> read = new ArrayList<>();
+
+    private UUID article(String name, Aisle aisle, Unit unit) {
+        return world.lists
+                .add(alex, null, UUID.randomUUID(), new NewArticle(name, aisle, unit), 1)
+                .line()
+                .article()
+                .id();
+    }
+
+    private ImportedRecipe imported(ScrapedRecipe page) {
+        return new RecipeImportService(world.store, world.store, url -> {
+                    read.add(url);
+                    return page;
+                })
+                .importRecipe(alex, "https://example.org/r");
+    }
+
+    private static ScrapedRecipe page(Integer servings, Integer minutes, String... ingredients) {
+        return new ScrapedRecipe(
+                "Risotto",
+                servings,
+                minutes,
+                "example.org",
+                "https://example.org/r",
+                List.of(ingredients),
+                List.of("Cuire."));
+    }
+
+    private ImportedIngredient ingredient(String line) {
+        return imported(page(4, null, line)).ingredients().getFirst();
+    }
+
+    @Test
+    void recognisesTheArticlesOfTheHousehold() {
+        UUID onions = article("Oignons", Aisle.FRUITS_VEGETABLES, Unit.WEIGHT);
+        UUID eggs = article("Œufs", Aisle.FRESH, Unit.PIECE);
+        UUID potatoes = article("Pommes de terre", Aisle.FRUITS_VEGETABLES, Unit.WEIGHT);
+        article("Pommes", Aisle.FRUITS_VEGETABLES, Unit.PIECE);
+
+        assertThat(ingredient("2 oignons jaunes").articleId()).isEqualTo(onions);
+        assertThat(ingredient("1 oignon").articleId()).isEqualTo(onions);
+        assertThat(ingredient("1 œuf").articleId()).isEqualTo(eggs);
+        assertThat(ingredient("500 g de pommes de terre nouvelles").articleId()).isEqualTo(potatoes);
+        assertThat(ingredient("2 oignons jaunes"))
+                .isEqualTo(new ImportedIngredient(
+                        "Oignons",
+                        onions,
+                        Aisle.FRUITS_VEGETABLES,
+                        Unit.WEIGHT,
+                        Measure.PIECE,
+                        ingredient("2 oignons").amount()));
+    }
+
+    @Test
+    void doesNotMistakeACompoundForItsFirstWord() {
+        ImportedIngredient coconut = ingredient("40 cl de lait de coco");
+
+        assertThat(coconut.articleId()).isNull();
+        assertThat(coconut.name()).isEqualTo("Lait de coco");
+        assertThat(coconut.aisle()).isEqualTo(Aisle.FRESH);
+        assertThat(coconut.unit()).isEqualTo(Unit.VOLUME);
+    }
+
+    @Test
+    void givesANewArticleTheUnitOfItsMeasureAndAnAisleOnlyWhenOneIsSure() {
+        article("Vinaigre", Aisle.GROCERY, Unit.VOLUME);
+        article("Cidre", Aisle.DRINKS, Unit.VOLUME);
+
+        assertThat(ingredient("10 cl de vinaigre de cidre").aisle()).isNull();
+        assertThat(ingredient("10 cl de vin blanc sec")).satisfies(wine -> {
+            assertThat(wine.aisle()).isNull();
+            assertThat(wine.unit()).isEqualTo(Unit.VOLUME);
+        });
+        assertThat(ingredient("200 g de riz").unit()).isEqualTo(Unit.WEIGHT);
+        assertThat(ingredient("1 sachet de levure").unit()).isEqualTo(Unit.PACK);
+        assertThat(ingredient("2 gousses d'ail").unit()).isEqualTo(Unit.PACK);
+        assertThat(ingredient("2 c. à soupe de miel").unit()).isEqualTo(Unit.PIECE);
+        assertThat(ingredient("1 pincée de sel").unit()).isEqualTo(Unit.PIECE);
+    }
+
+    @Test
+    void fitsThePageIntoWhatARecipeHolds() {
+        var steps = new ArrayList<>(Collections.nCopies(50, "Cuire encore. ".repeat(200)));
+        var page = new ScrapedRecipe(
+                "Très long ".repeat(30),
+                40,
+                5000,
+                "example.org",
+                "https://example.org/r",
+                Collections.nCopies(70, "200 g de farine"),
+                steps);
+
+        ImportedRecipe recipe = imported(page);
+
+        assertThat(recipe.name()).hasSizeLessThanOrEqualTo(80);
+        assertThat(recipe.minutes()).isNull();
+        assertThat(recipe.servings()).isEqualTo(20);
+        assertThat(recipe.ingredients()).hasSize(60);
+        assertThat(recipe.ingredients().getFirst().amount()).isEqualByComparingTo("100");
+        assertThat(recipe.steps())
+                .hasSize(40)
+                .allSatisfy(step -> assertThat(step).hasSizeLessThanOrEqualTo(1000));
+        assertThat(read).containsExactly("https://example.org/r");
+    }
+
+    @Test
+    void servesFourWhenThePageDoesNotSayAndSkipsEmptyLines() {
+        ImportedRecipe recipe = imported(page(null, 40, "200 g de riz", "\u200b", "  "));
+
+        assertThat(recipe.servings()).isEqualTo(4);
+        assertThat(recipe.minutes()).isEqualTo(40);
+        assertThat(recipe.ingredients()).extracting(ImportedIngredient::name).containsExactly("Riz");
+    }
+
+    @Test
+    void storesNothing() {
+        int before = world.store.articles.size();
+
+        imported(page(4, null, "200 g de riz"));
+
+        assertThat(world.store.articles).hasSize(before);
+        assertThat(world.store.recipes).isEmpty();
+    }
+
+    @Test
+    void readsNoPageForAMemberWithoutHousehold() {
+        var outsider = new Member(
+                UUID.randomUUID(), "Sam", "Sam", null, null, world.store.clock.instant(), world.store.clock.instant());
+        world.store.save(outsider);
+        var service = new RecipeImportService(world.store, world.store, url -> {
+            throw new AssertionError("read");
+        });
+
+        assertThatThrownBy(() -> service.importRecipe(outsider.id(), "https://example.org"))
+                .isInstanceOf(HouseholdMissingException.class);
+    }
+
+    @Test
+    void takesNoArticleForOneThatOnlyLooksLikeItsPlural() {
+        UUID pasta = article("Pâtes", Aisle.GROCERY, Unit.WEIGHT);
+        UUID salt = article("Sel", Aisle.GROCERY, Unit.WEIGHT);
+        article("Poivre", Aisle.GROCERY, Unit.PACK);
+
+        assertThat(ingredient("1 pâte brisée").articleId()).isNull();
+        assertThat(ingredient("1 pâte brisée").name()).isEqualTo("Pâte brisée");
+        assertThat(ingredient("500 g de pâtes fraîches").articleId()).isEqualTo(pasta);
+        assertThat(imported(page(4, null, "sel, poivre")).ingredients())
+                .extracting(ImportedIngredient::name)
+                .containsExactly("Sel", "Poivre");
+        assertThat(ingredient("sel, poivre").articleId()).isEqualTo(salt);
+    }
+}

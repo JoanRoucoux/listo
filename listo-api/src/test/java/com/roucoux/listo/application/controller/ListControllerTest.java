@@ -69,13 +69,13 @@ class ListControllerTest extends ControllerSupport {
         Member alex = new Member(ALEX_ID, "Alex", "Alex", null, null, NOW, NOW);
         Article soda = new Article(ARTICLE, UUID.randomUUID(), "Soda", Aisle.DRINKS, Unit.PACK, "paquet", 2, 1);
         ListItem item = new ListItem(ITEM, LIST, ARTICLE, 2, ALEX_ID, NOW, taken ? ALEX_ID : null, taken ? NOW : null);
-        return new ListLine(item, soda, alex, taken ? alex : null);
+        return new ListLine(item, soda, alex, taken ? alex : null, List.of());
     }
 
     @Test
     void showsTheActiveList() throws Exception {
         var session = member();
-        when(reading.list(ALEX_ID, null)).thenReturn(new ListContent(ACTIVE, true, List.of(line(true))));
+        when(reading.list(ALEX_ID, null)).thenReturn(new ListContent(ACTIVE, true, List.of(line(true)), List.of()));
 
         send(session, "GET", "/list", null)
                 .andExpect(status().isOk())
@@ -101,7 +101,10 @@ class ListControllerTest extends ControllerSupport {
         var session = member();
         when(reading.list(ALEX_ID, null))
                 .thenReturn(new ListContent(
-                        new ShoppingList(LIST, UUID.randomUUID(), 0, NOW, null, null), false, List.of(line(false))));
+                        new ShoppingList(LIST, UUID.randomUUID(), 0, NOW, null, null),
+                        false,
+                        List.of(line(false)),
+                        List.of()));
 
         send(session, "GET", "/list", null)
                 .andExpect(jsonPath("$.startedAt").doesNotExist())
@@ -124,7 +127,7 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void worksOnTheStoreNamedByTheQuery() throws Exception {
         var session = member();
-        when(reading.list(ALEX_ID, STORE)).thenReturn(new ListContent(ACTIVE, false, List.of()));
+        when(reading.list(ALEX_ID, STORE)).thenReturn(new ListContent(ACTIVE, false, List.of(), List.of()));
         when(adding.add(ALEX_ID, STORE, MUTATION, ARTICLE, 2)).thenReturn(new ItemChange(ACTIVE, line(false)));
 
         send(session, "GET", "/list?storeId=" + STORE, null)
@@ -262,7 +265,8 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void finishesTheList() throws Exception {
         var session = member();
-        when(finishing.finish(ALEX_ID, LIST, Set.of(ITEM))).thenReturn(new ListContent(ACTIVE, false, List.of()));
+        when(finishing.finish(ALEX_ID, LIST, Set.of(ITEM)))
+                .thenReturn(new ListContent(ACTIVE, false, List.of(), List.of()));
 
         send(
                         session,

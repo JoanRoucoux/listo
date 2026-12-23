@@ -1,0 +1,30 @@
+package com.roucoux.listo.domain.port.out;
+
+import com.roucoux.listo.domain.model.Cookings;
+import com.roucoux.listo.domain.model.Recipe;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface RecipeRepositoryPort {
+
+    List<Recipe> findRecipes(UUID householdId);
+
+    Optional<Recipe> findRecipe(UUID householdId, UUID recipeId);
+
+    boolean hasRemovedRecipe(UUID householdId, UUID recipeId);
+
+    int countRecipes(UUID householdId);
+
+    void save(Recipe recipe);
+
+    void removeRecipe(UUID recipeId, Instant removedAt);
+
+    List<Cookings> countCookings(Collection<UUID> recipeIds);
+
+    boolean hasCooking(UUID householdId, UUID mutationId);
+
+    void saveCooking(UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId);
+}

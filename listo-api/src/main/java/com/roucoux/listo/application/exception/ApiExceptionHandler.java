@@ -4,8 +4,10 @@ import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.BusinessException;
 import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.InvalidNameException;
+import com.roucoux.listo.domain.exception.business.InvalidRequestException;
 import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
 import com.roucoux.listo.domain.exception.business.PasskeyNotFoundException;
+import com.roucoux.listo.domain.exception.business.RecipeNotFoundException;
 import com.roucoux.listo.domain.exception.business.StoreNotFoundException;
 import com.roucoux.listo.domain.exception.technical.TechnicalException;
 import jakarta.validation.ConstraintViolationException;
@@ -43,7 +45,19 @@ class ApiExceptionHandler {
         return ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler({ArticleNotFoundException.class, ItemNotFoundException.class, StoreNotFoundException.class})
+    @ExceptionHandler(InvalidRequestException.class)
+    ProblemDetail handleInvalidRequest() {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+        problem.setTitle("Invalid request");
+        return problem;
+    }
+
+    @ExceptionHandler({
+        ArticleNotFoundException.class,
+        ItemNotFoundException.class,
+        RecipeNotFoundException.class,
+        StoreNotFoundException.class
+    })
     ProblemDetail handleUnknownEntry(BusinessException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
         problem.setProperty("code", exception.code());

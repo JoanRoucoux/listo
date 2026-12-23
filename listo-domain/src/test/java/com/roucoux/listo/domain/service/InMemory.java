@@ -3,12 +3,16 @@ package com.roucoux.listo.domain.service;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ArticleName;
+import com.roucoux.listo.domain.model.Cookings;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
 import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.ListRecipe;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Passkey;
+import com.roucoux.listo.domain.model.Recipe;
+import com.roucoux.listo.domain.model.Share;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Store;
 import com.roucoux.listo.domain.model.Unit;
@@ -16,8 +20,10 @@ import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
+import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.time.Duration;
@@ -43,6 +49,8 @@ final class InMemory
                 PasskeyRepositoryPort,
                 ArticleRepositoryPort,
                 ShoppingListRepositoryPort,
+                RecipeRepositoryPort,
+                ListRecipeRepositoryPort,
                 ListEventPort {
 
     final Map<UUID, Member> members = new LinkedHashMap<>();
@@ -60,6 +68,14 @@ final class InMemory
     final Map<List<UUID>, Mutation> mutations = new LinkedHashMap<>();
 
     final List<ListEvent> events = new ArrayList<>();
+    final Map<UUID, Recipe> recipes = new LinkedHashMap<>();
+    final Map<UUID, Instant> removedRecipes = new LinkedHashMap<>();
+    final Map<List<UUID>, Cooking> cookings = new LinkedHashMap<>();
+    final Map<List<UUID>, ListRecipe> listRecipes = new LinkedHashMap<>();
+    final Map<List<UUID>, Share> shares = new LinkedHashMap<>();
+    final List<Integer> checks = new ArrayList<>();
+
+    record Cooking(UUID recipeId, UUID cookedBy, Instant cookedAt) {}
 
     record Mutation(UUID articleId, Instant appliedAt) {}
 
@@ -345,6 +361,138 @@ final class InMemory
                 .entrySet()
                 .removeIf(entry -> entry.getKey().get(0).equals(householdId)
                         && entry.getValue().appliedAt().isBefore(limit));
+    }
+
+    @Override
+    public boolean hasMutation(UUID householdId, UUID mutationId) {
+        return mutations.containsKey(List.of(householdId, mutationId));
+    }
+
+    @Override
+    public Optional<Article> findArticleNamed(UUID householdId, String name) {
+        return findArticles(householdId).stream()
+                .filter(article -> ArticleName.fold(article.name()).equals(ArticleName.fold(name)))
+                .findFirst();
+    }
+
+    @Override
+    public List<Recipe> findRecipes(UUID householdId) {
+        return recipes.values().stream()
+                .filter(recipe -> recipe.householdId().equals(householdId) && !removedRecipes.containsKey(recipe.id()))
+                .toList();
+    }
+
+    @Override
+    public Optional<Recipe> findRecipe(UUID householdId, UUID recipeId) {
+        return findRecipes(householdId).stream()
+                .filter(recipe -> recipe.id().equals(recipeId))
+                .findFirst();
+    }
+
+    @Override
+    public boolean hasRemovedRecipe(UUID householdId, UUID recipeId) {
+        return removedRecipes.containsKey(recipeId)
+                && recipes.get(recipeId).householdId().equals(householdId);
+    }
+
+    @Override
+    public int countRecipes(UUID householdId) {
+        return findRecipes(householdId).size();
+    }
+
+    @Override
+    public void save(Recipe recipe) {
+        recipes.put(recipe.id(), recipe);
+    }
+
+    @Override
+    public void removeRecipe(UUID recipeId, Instant removedAt) {
+        removedRecipes.put(recipeId, removedAt);
+    }
+
+    @Override
+    public List<Cookings> countCookings(Collection<UUID> recipeIds) {
+        return cookings.values().stream()
+                .filter(cooking -> recipeIds.contains(cooking.recipeId()))
+                .collect(Collectors.groupingBy(Cooking::recipeId))
+                .entrySet()
+                .stream()
+                .map(entry -> new Cookings(
+                        entry.getKey(),
+                        entry.getValue().size(),
+                        entry.getValue().stream()
+                                .map(Cooking::cookedAt)
+                                .max(Comparator.naturalOrder())
+                                .orElseThrow()))
+                .toList();
+    }
+
+    @Override
+    public boolean hasCooking(UUID householdId, UUID mutationId) {
+        return cookings.containsKey(List.of(householdId, mutationId));
+    }
+
+    @Override
+    public void saveCooking(UUID householdId, UUID recipeId, UUID cookedBy, Instant cookedAt, UUID mutationId) {
+        cookings.put(List.of(householdId, mutationId), new Cooking(recipeId, cookedBy, cookedAt));
+    }
+
+    @Override
+    public List<ListRecipe> findListRecipes(UUID listId) {
+        return listRecipes.entrySet().stream()
+                .filter(entry -> entry.getKey().get(0).equals(listId))
+                .map(Map.Entry::getValue)
+                .filter(found -> !removedRecipes.containsKey(found.recipeId()))
+                .map(found -> new ListRecipe(
+                        found.recipeId(), recipes.get(found.recipeId()).name(), found.servings(), found.addedAt()))
+                .sorted(Comparator.comparing(ListRecipe::addedAt))
+                .toList();
+    }
+
+    @Override
+    public List<Share> findShares(UUID listId) {
+        return shares.values().stream()
+                .filter(share -> items.get(share.itemId()).listId().equals(listId))
+                .toList();
+    }
+
+    @Override
+    public List<ShoppingList> findActiveListsWith(UUID householdId, UUID recipeId) {
+        return lists.values().stream()
+                .filter(list -> list.finishedAt() == null && belongs(list, householdId))
+                .filter(list -> findShares(list.id()).stream()
+                        .anyMatch(share -> share.recipeId().equals(recipeId)))
+                .toList();
+    }
+
+    @Override
+    public void saveListRecipe(UUID listId, ListRecipe recipe) {
+        listRecipes.put(List.of(listId, recipe.recipeId()), recipe);
+    }
+
+    @Override
+    public void deleteListRecipe(UUID listId, UUID recipeId) {
+        listRecipes.remove(List.of(listId, recipeId));
+    }
+
+    @Override
+    public void saveShare(Share share) {
+        shares.put(List.of(share.itemId(), share.recipeId()), share);
+    }
+
+    @Override
+    public void deleteShare(UUID itemId, UUID recipeId) {
+        shares.remove(List.of(itemId, recipeId));
+    }
+
+    @Override
+    public void deleteShares(UUID itemId) {
+        shares.keySet().removeIf(key -> key.get(0).equals(itemId));
+    }
+
+    @Override
+    public void saveCupboardCheck(UUID householdId, Instant checkedAt, int skipped) {
+        checks.add(skipped);
     }
 
     static final class MovingClock extends Clock {

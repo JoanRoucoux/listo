@@ -7,6 +7,7 @@ import com.roucoux.listo.generated.api.ListApi;
 import com.roucoux.listo.generated.model.ItemAddition;
 import com.roucoux.listo.generated.model.ItemQuantity;
 import com.roucoux.listo.generated.model.ItemTaken;
+import com.roucoux.listo.generated.model.ListAddition;
 import com.roucoux.listo.generated.model.ListChange;
 import com.roucoux.listo.generated.model.ListCompletion;
 import com.roucoux.listo.generated.model.ShoppingList;
@@ -66,6 +67,18 @@ class ListController implements ListApi {
     @Override
     public ResponseEntity<ListChange> takeItem(UUID itemId, ItemTaken taken) {
         return changed(lists.take(memberId(), itemId, taken.getTaken()));
+    }
+
+    @Override
+    public ResponseEntity<ShoppingList> addToList(ListAddition addition, UUID storeId) {
+        Bodies.withoutNull(addition.getRecipes());
+        Bodies.withoutNull(addition.getLines());
+        return ResponseEntity.ok(mapper.toList(lists.addToList(memberId(), storeId, mapper.toAddition(addition))));
+    }
+
+    @Override
+    public ResponseEntity<ShoppingList> withdrawRecipe(UUID recipeId, UUID storeId) {
+        return ResponseEntity.ok(mapper.toList(lists.withdraw(memberId(), storeId, recipeId)));
     }
 
     @Override

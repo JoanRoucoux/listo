@@ -111,6 +111,11 @@ class RecipePersistenceAdapter implements RecipeRepositoryPort {
     }
 
     @Override
+    public void markSourced(UUID recipeId, Instant sourcedAt) {
+        recipes.markSourced(recipeId, sourcedAt);
+    }
+
+    @Override
     public List<Cookings> countCookings(Collection<UUID> recipeIds) {
         return cookings.countOf(recipeIds).stream()
                 .map(count -> new Cookings(count.recipeId(), Math.toIntExact(count.times()), count.last()))

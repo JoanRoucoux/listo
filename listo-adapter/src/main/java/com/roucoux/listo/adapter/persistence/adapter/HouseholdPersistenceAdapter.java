@@ -71,7 +71,8 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
     }
 
     @Override
-    public void replaceAisles(UUID storeId, List<Aisle> order) {
+    public void replaceAisles(UUID storeId, List<Aisle> order, Instant at) {
+        stores.findById(storeId).orElseThrow().ordered(at);
         aisles.deleteAll(aisles.findByStoreIdOrderByPosition(storeId));
         aisles.flush();
         saveAisles(storeId, order);

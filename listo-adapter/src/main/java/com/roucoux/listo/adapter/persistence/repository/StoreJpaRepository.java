@@ -13,4 +13,6 @@ public interface StoreJpaRepository extends JpaRepository<StoreEntity, UUID> {
     Optional<StoreEntity> findByIdAndHouseholdIdAndRemovedAtIsNull(UUID id, UUID householdId);
 
     boolean existsByIdAndHouseholdIdAndRemovedAtNotNull(UUID id, UUID householdId);
+
+    List<StoreEntity> findByHouseholdId(UUID householdId);
 }

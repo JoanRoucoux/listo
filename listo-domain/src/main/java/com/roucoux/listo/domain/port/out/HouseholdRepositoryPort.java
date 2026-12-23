@@ -24,7 +24,7 @@ public interface HouseholdRepositoryPort {
 
     void remove(UUID storeId, Instant removedAt);
 
-    void replaceAisles(UUID storeId, List<Aisle> aisles);
+    void replaceAisles(UUID storeId, List<Aisle> aisles, Instant at);
 
     void save(Household household);
 

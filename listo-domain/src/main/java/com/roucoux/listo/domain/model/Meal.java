@@ -16,7 +16,8 @@ public record Meal(
         int meals,
         UUID mutationId,
         Instant plannedAt,
-        Instant cookedAt) {
+        Instant cookedAt,
+        Instant stretchedAt) {
 
     public static final int MAX_MEALS = 3;
 
@@ -44,11 +45,25 @@ public record Meal(
                                 .noneMatch(other -> other.covers(wanted)));
     }
 
-    public Meal covering(int count) {
-        return new Meal(id, householdId, recipeId, day, slot, count, mutationId, plannedAt, cookedAt);
+    public Meal covering(int count, Instant at) {
+        return new Meal(id, householdId, recipeId, day, slot, count, mutationId, plannedAt, cookedAt, at);
+    }
+
+    public Meal formerShape() {
+        return new Meal(
+                UUID.randomUUID(),
+                householdId,
+                recipeId,
+                day,
+                slot,
+                meals,
+                UUID.randomUUID(),
+                plannedAt,
+                cookedAt,
+                stretchedAt);
     }
 
     public Meal cooked(Instant at) {
-        return new Meal(id, householdId, recipeId, day, slot, meals, mutationId, plannedAt, at);
+        return new Meal(id, householdId, recipeId, day, slot, meals, mutationId, plannedAt, at, stretchedAt);
     }
 }

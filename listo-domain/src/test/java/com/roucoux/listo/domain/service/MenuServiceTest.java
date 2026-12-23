@@ -387,9 +387,14 @@ class MenuServiceTest {
 
         assertThat(stored(meal).plannedAt()).isEqualTo(planned);
         assertThat(world.store.meals.values())
-                .filteredOn(other -> !other.id().equals(meal.id()))
+                .filteredOn(other -> !other.id().equals(meal.id()) && !world.store.removedMeals.containsKey(other.id()))
                 .singleElement()
                 .satisfies(copy -> assertThat(copy.plannedAt()).isEqualTo(world.store.clock.instant()));
+        assertThat(world.store.removedMeals.keySet())
+                .singleElement()
+                .satisfies(former -> assertThat(world.store.meals.get(former))
+                        .extracting(Meal::meals, Meal::plannedAt, Meal::stretchedAt)
+                        .containsExactly(1, planned, null));
     }
 
     @Test

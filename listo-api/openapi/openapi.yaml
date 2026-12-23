@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: "Listo API"
   description: Contract-first API of Listo, a shared grocery list for a household.
-  version: 0.8.0
+  version: 0.9.0
 tags:
   - name: Session
     description: Who is signed in on this device
@@ -20,6 +20,8 @@ tags:
     description: The active shopping list
   - name: Recipe
     description: The recipes of the household
+  - name: Notebook
+    description: The stickers of the household
   - name: Menu
     description: The meals planned for a week
 paths:
@@ -1496,6 +1498,30 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /notebook:
+    get:
+      tags: [Notebook]
+      operationId: getNotebook
+      summary: Get the 24 stickers of the household and its streak
+      responses:
+        '200':
+          description: The notebook
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notebook'
+        '401':
+          description: Nobody is signed in
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The session does not allow this request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   parameters:
     StoreId:
@@ -2380,6 +2406,49 @@ components:
           description: What was taken
           items:
             $ref: '#/components/schemas/PastItem'
+    Notebook:
+      type: object
+      required: [streak, weekListDone, weekMenuDone, stickers]
+      properties:
+        streak:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Closed weeks in a row, the current one included once it is closed
+        weekListDone:
+          type: boolean
+          description: A list with something taken was finished this week
+        weekMenuDone:
+          type: boolean
+          description: Every meal planned this week is cooked, one at least
+        stickers:
+          type: array
+          description: Always all of them, in the order of the notebook
+          minItems: 24
+          maxItems: 24
+          items:
+            $ref: '#/components/schemas/Sticker'
+    StickerCode:
+      type: string
+      enum: [first-list, together, nothing-forgotten, ten-cooked, menu-kept, second-store, first-import, five-weeks, early-bird, twenty-recipes, well-ordered, clever-cupboard, something-new, golden-menu, express, ten-weeks, bigger-household, three-stores, fifty-recipes, fifty-lists, favourites, morning-person, full-menu, as-a-team]
+    Sticker:
+      type: object
+      required: [code, progress, goal]
+      properties:
+        code:
+          $ref: '#/components/schemas/StickerCode'
+        earnedAt:
+          type: string
+          format: date-time
+        progress:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Never more than the goal
+        goal:
+          type: integer
+          format: int32
+          minimum: 1
     ErrorCode:
       type: string
       description: What a client words by itself

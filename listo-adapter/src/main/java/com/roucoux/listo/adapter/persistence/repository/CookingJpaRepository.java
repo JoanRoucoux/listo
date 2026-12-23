@@ -23,4 +23,6 @@ public interface CookingJpaRepository extends JpaRepository<CookingEntity, UUID>
             group by c.recipeId
             """)
     List<Count> countOf(@Param("recipeIds") Collection<UUID> recipeIds);
+
+    List<CookingEntity> findByHouseholdId(UUID householdId);
 }

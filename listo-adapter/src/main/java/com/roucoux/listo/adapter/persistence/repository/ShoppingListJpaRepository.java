@@ -17,6 +17,19 @@ public interface ShoppingListJpaRepository extends JpaRepository<ShoppingListEnt
 
     record Timed(Instant startedAt, Instant finishedAt) {}
 
+    record Finished(Instant startedAt, Instant finishedAt, Integer carriedAgain, long taken, long takers) {}
+
+    @Query("""
+            select new com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository$Finished(
+                l.startedAt, l.finishedAt, l.carriedAgain, count(i), count(distinct i.takenBy))
+            from ShoppingListEntity l
+                join StoreEntity s on s.id = l.storeId
+                left join ListItemEntity i on i.listId = l.id and i.takenAt is not null
+            where s.householdId = :householdId and l.finishedAt is not null
+            group by l.id, l.startedAt, l.finishedAt, l.carriedAgain
+            """)
+    List<Finished> findFinishedOfHousehold(@Param("householdId") UUID householdId);
+
     List<ShoppingListEntity> findByStoreIdAndFinishedAtNotNullOrderByFinishedAtDescIdDesc(UUID storeId, Limit limit);
 
     @Query("""

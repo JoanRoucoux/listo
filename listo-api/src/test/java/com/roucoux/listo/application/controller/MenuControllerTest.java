@@ -51,7 +51,7 @@ class MenuControllerTest extends ControllerSupport {
     }
 
     private static Menu menu() {
-        Meal cooked = new Meal(MEAL, UUID.randomUUID(), RECIPE, MONDAY, MealSlot.NOON, 2, MUTATION, NOW, NOW);
+        Meal cooked = new Meal(MEAL, UUID.randomUUID(), RECIPE, MONDAY, MealSlot.NOON, 2, MUTATION, NOW, NOW, null);
         Meal planned = new Meal(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -61,6 +61,7 @@ class MenuControllerTest extends ControllerSupport {
                 1,
                 MUTATION,
                 NOW,
+                null,
                 null);
         PlannedRecipe soup = new PlannedRecipe(RECIPE, "Soupe", 4, true);
         return new Menu(new Week(MONDAY), List.of(new PlannedMeal(cooked, soup), new PlannedMeal(planned, soup)));

@@ -84,6 +84,17 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - The reads under `/lists` and `/articles/usual` cost a number of queries that does not grow with the lists (`HistoryIT`, on 500 of them).
 - A removed store has no past lists and no usual articles; the recap of one of its lists still answers, and its times still count for the record.
 
+## Notebook
+
+- The stickers and the streak are never stored: `Stickers` derives them from `NotebookFactsPort`, which reads a household in a fixed number of queries (`NotebookIT`, on 500 lists). Reading writes nothing.
+- **An earned sticker is never lost and its date never moves**, so a fact may only be added, never rewritten or deleted (`NotebookHistoryTest` replays random histories). The one exception: a meal added in a week still running undoes its menu kept, hence `menu-kept` and `golden-menu`. A rule about a fact that a member can change needs that fact kept first.
+- A finished list counts for the stickers and the streak only when something was taken (`NotebookFacts.shoppings`).
+- `weekMenuDone` also needs a cooked meal still in the week; `menu-kept` and the streak do not.
+- Removed recipes, stores and meals still count. A stretch keeps the former shape of the meal as a removed row with its own `mutation_id`, and dates the new one with `meal.stretched_at`: a query on `meal` that must not see it filters on `removed_at`.
+- `recipe.sourced_at` is set when an update touches a recipe that has or gets a source; while it is null, a recipe with a source counts from its creation. `store.ordered_at` is the first change of its aisle order, unknown before changeset 009.
+- A week is kept from the moment every meal of it is cooked, until a meal is added to it that same week; removing meals never undoes it. A meal never cooked whose recipe is removed stops counting at that moment, and a meal planned after its Sunday never counts.
+- `five-weeks` and `ten-weeks` count the weeks ever closed (kept, with a list finished), so reopening the current week shortens the streak and takes no sticker back.
+
 ## Recipe import
 
 - `POST /recipes/imports` fetches an address given by a member, so `PageFetcher` speaks HTTP over its own sockets: the JDK `HttpClient` resolves the name again when it connects. Keep these together: http and https on their default ports, no credentials, one resolution per hop, **every** resolved address checked by `PublicTargets` (IPv6 only inside `2000::/3`, special blocks excluded), the connection made to the checked address with no proxy, the certificate verified against the name of the address, redirects followed by hand (3 at most) and checked again, 5 s to connect and 10 s overall (a watchdog closes the socket), 3 MB before and after gzip, HTML only. Spaces and `|` of a link are percent encoded first.

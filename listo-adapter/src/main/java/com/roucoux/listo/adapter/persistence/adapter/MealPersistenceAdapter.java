@@ -61,7 +61,8 @@ class MealPersistenceAdapter implements MealRepositoryPort {
                 meal.meals(),
                 meal.mutationId(),
                 meal.plannedAt(),
-                meal.cookedAt()));
+                meal.cookedAt(),
+                meal.stretchedAt()));
     }
 
     @Override
@@ -69,7 +70,7 @@ class MealPersistenceAdapter implements MealRepositoryPort {
         meals.findById(mealId).orElseThrow().remove(removedAt);
     }
 
-    private static Meal toMeal(MealEntity found) {
+    static Meal toMeal(MealEntity found) {
         return new Meal(
                 found.id(),
                 found.householdId(),
@@ -79,6 +80,7 @@ class MealPersistenceAdapter implements MealRepositoryPort {
                 found.meals(),
                 found.mutationId(),
                 found.plannedAt(),
-                found.cookedAt());
+                found.cookedAt(),
+                found.stretchedAt());
     }
 }

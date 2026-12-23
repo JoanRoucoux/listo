@@ -28,6 +28,7 @@ final class Scenario {
             new RecipeService(store, store, store, store, store, store, store, store, store.clock, PARIS);
     final HistoryService history = new HistoryService(store, store, store, store);
     final MenuService menus = new MenuService(store, store, store, store, store, store.clock, PARIS);
+    final NotebookService notebooks = new NotebookService(store, store, store.clock, PARIS);
     final PasskeyService passkeys = new PasskeyService(store, store);
     final SessionService sessions = new SessionService(store, store, store, store);
     final RegistrationService registrations = new RegistrationService(store, store);

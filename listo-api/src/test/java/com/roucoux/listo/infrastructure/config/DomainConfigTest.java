@@ -11,6 +11,7 @@ import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.NotebookFactsPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipePagePort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
@@ -32,6 +33,7 @@ class DomainConfigTest {
     private final RecipeRepositoryPort recipes = mock();
     private final RecipePagePort pages = mock();
     private final MealRepositoryPort meals = mock();
+    private final NotebookFactsPort facts = mock();
 
     @Test
     void wiresTheDomainServices() {
@@ -87,6 +89,8 @@ class DomainConfigTest {
                         .menuService(members, households, meals, recipes, events, time.clock(), time.zone()))
                 .isNotNull();
         assertThat(new HistoryDomainConfig().historyService(members, households, articles, lists))
+                .isNotNull();
+        assertThat(new NotebookDomainConfig().notebookService(members, facts, time.clock(), time.zone()))
                 .isNotNull();
         assertThat(cooking.recipeImportService(members, articles, pages)).isNotNull();
     }

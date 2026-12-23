@@ -25,6 +25,8 @@ public interface RecipeRepositoryPort {
 
     void removeRecipe(UUID recipeId, Instant removedAt);
 
+    void markSourced(UUID recipeId, Instant sourcedAt);
+
     List<Cookings> countCookings(Collection<UUID> recipeIds);
 
     boolean hasCooking(UUID householdId, UUID mutationId);

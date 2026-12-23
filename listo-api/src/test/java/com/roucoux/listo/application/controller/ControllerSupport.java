@@ -10,6 +10,7 @@ import com.roucoux.listo.application.mapper.EnrolmentRestMapper;
 import com.roucoux.listo.application.mapper.HistoryRestMapper;
 import com.roucoux.listo.application.mapper.HouseholdRestMapper;
 import com.roucoux.listo.application.mapper.MenuRestMapper;
+import com.roucoux.listo.application.mapper.NotebookRestMapper;
 import com.roucoux.listo.application.mapper.RecipeRestMapper;
 import com.roucoux.listo.application.mapper.SessionRestMapper;
 import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
@@ -33,6 +34,7 @@ import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.FinishListUseCase;
 import com.roucoux.listo.domain.port.in.GetListUseCase;
 import com.roucoux.listo.domain.port.in.GetMenuUseCase;
+import com.roucoux.listo.domain.port.in.GetNotebookUseCase;
 import com.roucoux.listo.domain.port.in.GetRecapUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
 import com.roucoux.listo.domain.port.in.ImportRecipeUseCase;
@@ -72,6 +74,7 @@ import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HistoryTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
 import com.roucoux.listo.infrastructure.transaction.MenuTransaction;
+import com.roucoux.listo.infrastructure.transaction.NotebookTransaction;
 import com.roucoux.listo.infrastructure.transaction.RecipeTransaction;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
 import com.roucoux.listo.infrastructure.transaction.StoreTransaction;
@@ -115,6 +118,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     MenuRestMapper.class,
     HistoryTransaction.class,
     HistoryRestMapper.class,
+    NotebookTransaction.class,
+    NotebookRestMapper.class,
     ImportThrottle.class
 })
 abstract class ControllerSupport {
@@ -268,6 +273,9 @@ abstract class ControllerSupport {
 
     @MockitoBean
     ListStreams listStreams;
+
+    @MockitoBean
+    GetNotebookUseCase notebooks;
 
     @MockitoBean
     SessionWatch watch;

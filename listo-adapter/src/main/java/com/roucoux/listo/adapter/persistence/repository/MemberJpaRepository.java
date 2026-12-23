@@ -2,6 +2,7 @@ package com.roucoux.listo.adapter.persistence.repository;
 
 import com.roucoux.listo.adapter.persistence.entity.MemberEntity;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,4 +40,7 @@ public interface MemberJpaRepository extends JpaRepository<MemberEntity, UUID> {
     boolean existsByUsernameAndIdNot(String username, UUID id);
 
     List<MemberEntity> findByHouseholdIdOrderByEnrolledAt(UUID householdId);
+
+    @Query("select m.enrolledAt from MemberEntity m where m.householdId = :householdId and m.enrolledAt is not null")
+    List<Instant> findEnrolments(@Param("householdId") UUID householdId);
 }

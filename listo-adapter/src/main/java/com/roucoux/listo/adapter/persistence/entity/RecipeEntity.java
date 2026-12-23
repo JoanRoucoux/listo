@@ -42,6 +42,9 @@ public class RecipeEntity {
     @Column(updatable = false)
     private Instant sourcedAt;
 
+    @Column(updatable = false)
+    private UUID mutationId;
+
     protected RecipeEntity() {}
 
     public RecipeEntity(

@@ -50,7 +50,7 @@ class RecipeServiceTest {
     }
 
     private static RecipeDraft draft(String name, IngredientDraft... ingredients) {
-        return new RecipeDraft(name, 4, 30, List.of(), null, List.of(ingredients), List.of("Mélanger."));
+        return new RecipeDraft(null, name, 4, 30, List.of(), null, List.of(ingredients), List.of("Mélanger."));
     }
 
     private RecipeView create(String name) {
@@ -70,6 +70,7 @@ class RecipeServiceTest {
         RecipeView created = world.recipes.create(
                 alex,
                 new RecipeDraft(
+                        null,
                         "  Crêpes  ",
                         6,
                         null,
@@ -97,6 +98,70 @@ class RecipeServiceTest {
         assertThat(milk().uses()).isEqualTo(1);
         assertThat(events()).contains(ListEvent.Type.RECIPES_CHANGED);
         assertThat(world.recipes.recipes(alex)).containsExactly(created);
+    }
+
+    private static RecipeDraft sentAs(UUID mutationId, String name, IngredientDraft... ingredients) {
+        return new RecipeDraft(mutationId, name, 4, 30, List.of(), null, List.of(ingredients), List.of("Mélanger."));
+    }
+
+    @Test
+    void createsARecipeSentAgainOnlyOnce() {
+        UUID mutation = UUID.randomUUID();
+        UUID recipe = world.recipes
+                .create(alex, sentAs(mutation, "Flan", milkIngredient()))
+                .recipe()
+                .id();
+        RecipeView current = world.recipes.update(alex, recipe, draft("Flan coco", milkIngredient()));
+        int articles = world.store.articles.size();
+        world.store.events.clear();
+
+        RecipeView again = world.recipes.create(alex, sentAs(mutation, "Flan", fresh("Farine")));
+
+        assertThat(again).isEqualTo(current);
+        assertThat(world.recipes.recipes(alex)).containsExactly(current);
+        assertThat(world.store.articles).hasSize(articles);
+        assertThat(events()).isEmpty();
+    }
+
+    @Test
+    void createsNothingAgainOnceTheRecipeWasRemoved() {
+        UUID mutation = UUID.randomUUID();
+        UUID recipe = world.recipes
+                .create(alex, sentAs(mutation, "Flan", milkIngredient()))
+                .recipe()
+                .id();
+        world.recipes.removeRecipe(alex, recipe);
+        int articles = world.store.articles.size();
+        world.store.events.clear();
+
+        refused(sentAs(mutation, "Flan", fresh("Farine")), RecipeNotFoundException.class);
+
+        assertThat(world.recipes.recipes(alex)).isEmpty();
+        assertThat(world.store.articles).hasSize(articles);
+        assertThat(events()).isEmpty();
+    }
+
+    @Test
+    void keepsTheMutationOfACreationWhateverAnUpdateSends() {
+        UUID mutation = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        UUID recipe = world.recipes
+                .create(alex, sentAs(mutation, "Flan", milkIngredient()))
+                .recipe()
+                .id();
+
+        world.recipes.update(alex, recipe, sentAs(other, "Flan coco", milkIngredient()));
+
+        assertThat(world.recipes
+                        .create(alex, sentAs(mutation, "Flan", milkIngredient()))
+                        .recipe()
+                        .id())
+                .isEqualTo(recipe);
+        assertThat(world.recipes
+                        .create(alex, sentAs(other, "Flan", milkIngredient()))
+                        .recipe()
+                        .id())
+                .isNotEqualTo(recipe);
     }
 
     @Test
@@ -128,15 +193,15 @@ class RecipeServiceTest {
                 ArticleNotFoundException.class);
         for (String address : List.of("javascript:alert(1)", "ftp://example.org", "https://", "not an address")) {
             refused(
-                    new RecipeDraft("A", 4, null, List.of(), address, List.of(milkIngredient()), List.of()),
+                    new RecipeDraft(null, "A", 4, null, List.of(), address, List.of(milkIngredient()), List.of()),
                     InvalidRequestException.class);
         }
         refused(
-                new RecipeDraft("A", 4, null, List.of(), null, List.of(milkIngredient()), List.of("a\u0000b")),
+                new RecipeDraft(null, "A", 4, null, List.of(), null, List.of(milkIngredient()), List.of("a\u0000b")),
                 InvalidRequestException.class);
         for (String blank : List.of("\u00a0", " \u202f ", "\u200b")) {
             refused(
-                    new RecipeDraft("A", 4, null, List.of(), null, List.of(milkIngredient()), List.of(blank)),
+                    new RecipeDraft(null, "A", 4, null, List.of(), null, List.of(milkIngredient()), List.of(blank)),
                     InvalidRequestException.class);
         }
         assertThat(world.recipes.recipes(alex)).isEmpty();
@@ -162,6 +227,11 @@ class RecipeServiceTest {
         }
 
         assertThatThrownBy(() -> create("One more")).isInstanceOf(RecipeLimitException.class);
+        world.store.markCreatedBy(recipe.id(), recipe.id());
+        assertThat(world.recipes
+                        .create(alex, sentAs(recipe.id(), "One more", milkIngredient()))
+                        .recipe())
+                .isEqualTo(recipe);
         world.recipes.removeRecipe(alex, recipe.id());
         assertThat(create("One more").recipe().name()).isEqualTo("One more");
     }

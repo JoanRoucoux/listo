@@ -37,7 +37,7 @@ class MenuServiceTest {
 
     private UUID recipe(String name) {
         return world.recipes
-                .create(alex, new RecipeDraft(name, 4, null, List.of(), null, List.of(salt()), List.of()))
+                .create(alex, new RecipeDraft(null, name, 4, null, List.of(), null, List.of(salt()), List.of()))
                 .recipe()
                 .id();
     }
@@ -204,14 +204,16 @@ class MenuServiceTest {
         planned(soup, MONDAY, MealSlot.NOON, 1);
         long events = menuEvents();
 
-        world.recipes.update(alex, other, new RecipeDraft("B", 4, null, List.of(), null, List.of(salt()), List.of()));
-        world.recipes.update(alex, soup, new RecipeDraft("Soupe", 4, 10, List.of(), null, List.of(salt()), List.of()));
+        world.recipes.update(
+                alex, other, new RecipeDraft(null, "B", 4, null, List.of(), null, List.of(salt()), List.of()));
+        world.recipes.update(
+                alex, soup, new RecipeDraft(null, "Soupe", 4, 10, List.of(), null, List.of(salt()), List.of()));
         assertThat(menuEvents()).isEqualTo(events);
 
         world.recipes.update(
-                alex, soup, new RecipeDraft("Velouté", 4, 10, List.of(), null, List.of(salt()), List.of()));
+                alex, soup, new RecipeDraft(null, "Velouté", 4, 10, List.of(), null, List.of(salt()), List.of()));
         world.recipes.update(
-                alex, soup, new RecipeDraft("Velouté", 6, 10, List.of(), null, List.of(salt()), List.of()));
+                alex, soup, new RecipeDraft(null, "Velouté", 6, 10, List.of(), null, List.of(salt()), List.of()));
 
         assertThat(menuEvents()).isEqualTo(events + 2);
     }

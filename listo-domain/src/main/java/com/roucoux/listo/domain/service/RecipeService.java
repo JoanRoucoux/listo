@@ -113,6 +113,12 @@ public class RecipeService
     @Override
     public RecipeView create(UUID memberId, RecipeDraft draft) {
         Member author = locked(memberId);
+        if (draft.mutationId() != null) {
+            Optional<UUID> created = recipes.findCreatedBy(author.householdId(), draft.mutationId());
+            if (created.isPresent()) {
+                return view(found(author.householdId(), created.get()));
+            }
+        }
         if (recipes.countRecipes(author.householdId()) >= MAX_RECIPES) {
             throw new RecipeLimitException();
         }
@@ -131,6 +137,9 @@ public class RecipeService
                         List.of()),
                 draft);
         recipes.save(recipe);
+        if (draft.mutationId() != null) {
+            recipes.markCreatedBy(recipe.id(), draft.mutationId());
+        }
         announce(author);
         return view(recipe);
     }

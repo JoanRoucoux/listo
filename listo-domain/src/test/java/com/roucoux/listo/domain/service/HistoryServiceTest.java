@@ -191,7 +191,7 @@ class HistoryServiceTest {
                     null, new NewArticle(ingredient, Aisle.GROCERY, Unit.PIECE), Measure.PIECE, null));
         }
         return world.recipes
-                .create(alex, new RecipeDraft(name, 4, null, List.of(), null, drafts, List.of()))
+                .create(alex, new RecipeDraft(null, name, 4, null, List.of(), null, drafts, List.of()))
                 .recipe()
                 .id();
     }

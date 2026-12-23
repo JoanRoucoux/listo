@@ -117,8 +117,12 @@ class RecipePersistenceIT {
         Article cider = article(home, "Cidre");
         Recipe recipe = recipe(home, alex.id(), "Tarte", cider.id());
 
+        UUID creation = UUID.randomUUID();
         recipes.save(recipe);
+        recipes.markCreatedBy(recipe.id(), creation);
 
+        assertThat(recipes.findCreatedBy(home, creation)).contains(recipe.id());
+        assertThat(recipes.findCreatedBy(other, creation)).isEmpty();
         assertThat(recipes.findRecipes(home)).containsExactly(recipe);
         assertThat(recipes.findRecipe(home, recipe.id())).contains(recipe);
         assertThat(recipes.findRecipe(other, recipe.id())).isEmpty();
@@ -150,6 +154,7 @@ class RecipePersistenceIT {
         assertThat(recipes.findRecipes(home)).isEmpty();
         assertThat(recipes.hasRemovedRecipe(home, recipe.id())).isTrue();
         assertThat(recipes.hasRemovedRecipe(other, recipe.id())).isFalse();
+        assertThat(recipes.findCreatedBy(home, creation)).contains(recipe.id());
         assertThat(recipes.countRecipes(home)).isZero();
     }
 

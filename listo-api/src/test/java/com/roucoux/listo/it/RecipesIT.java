@@ -50,6 +50,10 @@ class RecipesIT extends ApplicationSupport {
                 .formatted(name, String.join(",", ingredients));
     }
 
+    private static String sent(UUID mutation, String draft) {
+        return "{\"mutationId\":\"" + mutation + "\"," + draft.substring(1);
+    }
+
     private static String known(String articleId, String amount) {
         return "{\"articleId\":\"%s\",\"measure\":\"weight\",\"amount\":%s}".formatted(articleId, amount);
     }
@@ -286,6 +290,45 @@ class RecipesIT extends ApplicationSupport {
         assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactly(200, 200);
         assertThat(count("select quantity from list_item")).isEqualTo(50);
         assertThat(count("select quantity from list_item_recipe")).isEqualTo(50);
+    }
+
+    @Test
+    void createsARecipeSentTwiceAtOnceOnlyOnce() throws Exception {
+        Person alex = founderWithHousehold("Alex");
+        Person sam = enrol(invitationOf(alex), "Sam");
+        String body = sent(UUID.randomUUID(), draft("Riz", fresh("Safran")));
+        doAnswer(Race.meeting()).when(recipes).findCreatedBy(any(), any());
+
+        var answers = Race.between(
+                () -> alex.browser().post_("/recipes", body),
+                () -> sam.browser().post_("/recipes", body));
+
+        assertThat(answers).extracting(MockHttpServletResponse::getStatus).containsExactly(201, 201);
+        assertThat(Browser.<String>read(answers.getFirst(), "$.id"))
+                .isEqualTo(Browser.<String>read(answers.getLast(), "$.id"));
+        assertThat(count("select count(*) from recipe")).isEqualTo(1);
+        assertThat(count("select count(*) from article where name = 'Safran'")).isEqualTo(1);
+    }
+
+    @Test
+    void answersARecipeSentAgainAsItIsNowAndNotAtAllOnceRemoved() throws Exception {
+        Person alex = founderWithHousehold("Alex");
+        String body = sent(UUID.randomUUID(), draft("Riz", fresh("Riz")));
+        String recipe = Browser.read(alex.browser().post_("/recipes", body), "$.id");
+        alex.browser().put_("/recipes/" + recipe, sent(UUID.randomUUID(), draft("Riz coco", fresh("Riz"))));
+
+        var again = alex.browser().post_("/recipes", body);
+
+        assertThat(again.getStatus()).isEqualTo(201);
+        assertThat(Browser.<String>read(again, "$.id")).isEqualTo(recipe);
+        assertThat(Browser.<String>read(again, "$.name")).isEqualTo("Riz coco");
+
+        alex.browser().delete_("/recipes/" + recipe);
+        var gone = alex.browser().post_("/recipes", body);
+
+        assertThat(gone.getStatus()).isEqualTo(404);
+        assertThat(Browser.<String>read(gone, "$.code")).isEqualTo("recipe-not-found");
+        assertThat(count("select count(*) from recipe")).isEqualTo(1);
     }
 
     @Test

@@ -87,6 +87,7 @@ class NotebookHistoryTest {
             UUID article =
                     world.catalogue.articles(members.getFirst()).getFirst().id();
             return new RecipeDraft(
+                    null,
                     name,
                     4,
                     null,

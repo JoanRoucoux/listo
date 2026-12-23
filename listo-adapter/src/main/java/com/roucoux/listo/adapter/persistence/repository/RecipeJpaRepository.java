@@ -25,6 +25,13 @@ public interface RecipeJpaRepository extends JpaRepository<RecipeEntity, UUID> {
 
     List<RecipeEntity> findByHouseholdId(UUID householdId);
 
+    @Query("select r.id from RecipeEntity r where r.householdId = :householdId and r.mutationId = :mutationId")
+    Optional<UUID> findIdCreatedBy(@Param("householdId") UUID householdId, @Param("mutationId") UUID mutationId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update RecipeEntity r set r.mutationId = :mutationId where r.id = :id")
+    void markCreatedBy(@Param("id") UUID id, @Param("mutationId") UUID mutationId);
+
     @Modifying(flushAutomatically = true)
     @Query("update RecipeEntity r set r.sourcedAt = :sourcedAt where r.id = :id and r.sourcedAt is null")
     void markSourced(@Param("id") UUID id, @Param("sourcedAt") Instant sourcedAt);

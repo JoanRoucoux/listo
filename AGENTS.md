@@ -59,6 +59,7 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - A blank `storeId` is a 400 (`BlankIdentifierAdvice`): Spring would otherwise convert it to null, which means the oldest store. A blank identifier in a JSON body is a 400 too (`JsonConfig`): Jackson would read it as absent, and an absent `mealId` marks a meal.
 - `GET /list` takes no lock and runs `REPEATABLE_READ`: it spans several statements, and a completion in between would otherwise answer the old list without its carried over items.
 - A write that changes nothing keeps the revision.
+- `recipe.mutation_id` makes `POST /recipes` safe to send again: the lookup runs under the household lock and includes removed recipes, which answer 404 `recipe-not-found`. An update never writes it.
 - `list_item.quantity` stays the total. `list_item_recipe` holds the share each recipe brought to an item, `list_recipe` the recipes of a list with their portions. Withdrawing subtracts the share, never below zero; an item that reaches zero leaves, a taken item keeps its quantity and only loses the link. A quantity lowered by hand below the sum of the shares of its item lowers them to that quantity (largest remainder, a share at zero is deleted), so that a withdrawal never takes what a member added; a raise leaves them alone. A taken item that comes back through any addition drops its older shares. A recipe named again in an addition first gives back what it had brought, all in one revision and one `list-changed` event. Finishing copies the recipes of the carried items to the next list.
 - `ShoppingList.recipes` and `ListItem.recipeIds` are derived from the shares when read, without the removed recipes. Renaming or removing a recipe that is on an active list bumps its revision.
 - Additions through `/list/additions` change neither `uses` nor `usualQuantity`. Their mutation ids share `applied_mutation`, with no article.
@@ -102,6 +103,7 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - A refusal is always `page-unreachable` with no cause and no reason. Neither the address nor its path is logged.
 - `TargetRule` and `HostResolver` are injected so that the tests reach a local server; production wires `PublicTargets` only (`RecipeClientConfig`).
 - Only the JSON-LD of the page is read, and everything taken from it is reduced to plain text.
+- An ingredient the household does not know gets an aisle from its catalogue, else from `CookingVocabulary`, which never recognises an article. An expression counts only at the head of the name (quantity words like `filet de` skipped), the longest wins, and one followed by `de`, `à`, `au` or `en` counts only if listed as open: in doubt, no aisle. A catalogue article shorter than that expression, or found after it, is a part or a flavour and is ignored.
 - 20 imports per member per hour, in memory (`ImportThrottle`).
 
 ## Live updates

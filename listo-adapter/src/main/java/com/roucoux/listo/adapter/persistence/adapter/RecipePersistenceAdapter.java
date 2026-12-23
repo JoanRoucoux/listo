@@ -106,6 +106,16 @@ class RecipePersistenceAdapter implements RecipeRepositoryPort {
     }
 
     @Override
+    public Optional<UUID> findCreatedBy(UUID householdId, UUID mutationId) {
+        return recipes.findIdCreatedBy(householdId, mutationId);
+    }
+
+    @Override
+    public void markCreatedBy(UUID recipeId, UUID mutationId) {
+        recipes.markCreatedBy(recipeId, mutationId);
+    }
+
+    @Override
     public void removeRecipe(UUID recipeId, Instant removedAt) {
         recipes.findById(recipeId).orElseThrow().remove(removedAt);
     }

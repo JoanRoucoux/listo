@@ -82,7 +82,7 @@ class RecipeImportServiceTest {
 
         assertThat(coconut.articleId()).isNull();
         assertThat(coconut.name()).isEqualTo("Lait de coco");
-        assertThat(coconut.aisle()).isEqualTo(Aisle.FRESH);
+        assertThat(coconut.aisle()).isEqualTo(Aisle.GROCERY);
         assertThat(coconut.unit()).isEqualTo(Unit.VOLUME);
     }
 
@@ -91,9 +91,10 @@ class RecipeImportServiceTest {
         article("Vinaigre", Aisle.GROCERY, Unit.VOLUME);
         article("Cidre", Aisle.DRINKS, Unit.VOLUME);
 
-        assertThat(ingredient("10 cl de vinaigre de cidre").aisle()).isNull();
+        assertThat(ingredient("10 cl de vinaigre de cidre").aisle()).isEqualTo(Aisle.GROCERY);
+        assertThat(ingredient("10 cl de sauce au cidre et au vinaigre").aisle()).isNull();
         assertThat(ingredient("10 cl de vin blanc sec")).satisfies(wine -> {
-            assertThat(wine.aisle()).isNull();
+            assertThat(wine.aisle()).isEqualTo(Aisle.DRINKS);
             assertThat(wine.unit()).isEqualTo(Unit.VOLUME);
         });
         assertThat(ingredient("200 g de riz").unit()).isEqualTo(Unit.WEIGHT);
@@ -101,6 +102,15 @@ class RecipeImportServiceTest {
         assertThat(ingredient("2 gousses d'ail").unit()).isEqualTo(Unit.PACK);
         assertThat(ingredient("2 c. à soupe de miel").unit()).isEqualTo(Unit.PIECE);
         assertThat(ingredient("1 pincée de sel").unit()).isEqualTo(Unit.PIECE);
+    }
+
+    @Test
+    void suggestsTheAisleOfAUsualIngredientWithoutRecognisingAnArticle() {
+        assertThat(imported(page(4, null, "20 cl de crème", "1 pincée de muscade", "1 boîte de lait de coco"))
+                        .ingredients())
+                .allSatisfy(ingredient -> assertThat(ingredient.articleId()).isNull())
+                .extracting(ImportedIngredient::aisle)
+                .containsExactly(Aisle.FRESH, Aisle.GROCERY, Aisle.GROCERY);
     }
 
     @Test
@@ -182,7 +192,7 @@ class RecipeImportServiceTest {
         for (String written : List.of("2 pâtes brisées", "1 pâte brisée", "2 pâtes feuilletées", "1 pâte sablée")) {
             assertThat(ingredient(written)).as(written).satisfies(dough -> {
                 assertThat(dough.articleId()).isNull();
-                assertThat(dough.aisle()).isNull();
+                assertThat(dough.aisle()).isEqualTo(Aisle.FRESH);
             });
         }
         assertThat(ingredient("2 pâtes brisées").name()).isEqualTo("Pâtes brisées");

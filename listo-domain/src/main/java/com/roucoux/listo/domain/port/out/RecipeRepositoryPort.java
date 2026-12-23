@@ -23,6 +23,10 @@ public interface RecipeRepositoryPort {
 
     void save(Recipe recipe);
 
+    Optional<UUID> findCreatedBy(UUID householdId, UUID mutationId);
+
+    void markCreatedBy(UUID recipeId, UUID mutationId);
+
     void removeRecipe(UUID recipeId, Instant removedAt);
 
     void markSourced(UUID recipeId, Instant sourcedAt);

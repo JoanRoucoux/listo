@@ -59,12 +59,14 @@ class RecipeControllerTest extends ControllerSupport {
     private static final String INGREDIENT =
             "{\"articleId\":\"" + ARTICLE + "\",\"measure\":\"volume\",\"amount\":12.5}";
 
-    private static final String DRAFT = "{\"name\":\"Flan\",\"servings\":4,\"minutes\":30,\"labels\":[\"oven\"],"
+    private static final String DRAFT = "{\"mutationId\":\"" + MUTATION
+            + "\",\"name\":\"Flan\",\"servings\":4,\"minutes\":30,\"labels\":[\"oven\"],"
             + "\"sourceUrl\":\"https://example.org\",\"ingredients\":[" + INGREDIENT + ","
             + "{\"article\":{\"name\":\"Vanille\",\"aisle\":\"grocery\",\"unit\":\"piece\"},\"measure\":\"piece\"}],"
             + "\"steps\":[\"Cuire.\"]}";
 
     private static final RecipeDraft EXPECTED = new RecipeDraft(
+            MUTATION,
             "Flan",
             4,
             30,

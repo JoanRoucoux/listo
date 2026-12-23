@@ -137,7 +137,7 @@ public class StoreService
         if (store.aisles().equals(aisles)) {
             return store;
         }
-        households.replaceAisles(store.id(), aisles);
+        households.replaceAisles(store.id(), aisles, clock.instant());
         ShoppingList list = lists.findActive(store.id());
         boolean anythingTaken = lists.findItems(list.id()).stream().anyMatch(ListItem::isTaken);
         ShoppingList changed = list.changed(anythingTaken, clock.instant());

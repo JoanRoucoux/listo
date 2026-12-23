@@ -29,6 +29,8 @@ public class StoreEntity {
 
     private Instant removedAt;
 
+    private Instant orderedAt;
+
     protected StoreEntity() {}
 
     public StoreEntity(UUID id, UUID householdId, String name, String foldedName, Instant createdAt) {
@@ -46,6 +48,16 @@ public class StoreEntity {
 
     public void remove(Instant instant) {
         removedAt = instant;
+    }
+
+    public void ordered(Instant instant) {
+        if (orderedAt == null) {
+            orderedAt = instant;
+        }
+    }
+
+    public Instant orderedAt() {
+        return orderedAt;
     }
 
     public UUID id() {

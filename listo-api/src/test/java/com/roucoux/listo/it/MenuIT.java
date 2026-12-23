@@ -259,7 +259,8 @@ class MenuIT extends ApplicationSupport {
                 () -> plan(sam, soup, MONDAY, "evening", 1));
 
         assertThat(statuses(answers)).containsExactly("200", "422");
-        assertThat(count("select coalesce(sum(meals), 0) from meal")).isEqualTo(2);
+        assertThat(count("select coalesce(sum(meals), 0) from meal where removed_at is null"))
+                .isEqualTo(2);
     }
 
     @Test

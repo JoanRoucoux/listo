@@ -144,6 +144,11 @@ public class RecipeService
             return view(current);
         }
         recipes.save(updated);
+        if (current.sourceUrl() != null) {
+            recipes.markSourced(recipeId, current.createdAt());
+        } else if (updated.sourceUrl() != null) {
+            recipes.markSourced(recipeId, clock.instant());
+        }
         announce(author);
         boolean renamed = !updated.name().equals(current.name());
         if ((renamed || updated.servings() != current.servings()) && meals.hasMealsOf(author.householdId(), recipeId)) {

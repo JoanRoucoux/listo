@@ -11,6 +11,7 @@ import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListRecipe;
 import com.roucoux.listo.domain.model.Meal;
 import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.NotebookFacts;
 import com.roucoux.listo.domain.model.Passkey;
 import com.roucoux.listo.domain.model.PlannedRecipe;
 import com.roucoux.listo.domain.model.Recipe;
@@ -26,6 +27,7 @@ import com.roucoux.listo.domain.port.out.ListEventPort;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
+import com.roucoux.listo.domain.port.out.NotebookFactsPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
@@ -58,6 +60,7 @@ final class InMemory
                 RecipeRepositoryPort,
                 ListRecipeRepositoryPort,
                 MealRepositoryPort,
+                NotebookFactsPort,
                 ListEventPort {
 
     final Map<UUID, Member> members = new LinkedHashMap<>();
@@ -81,6 +84,9 @@ final class InMemory
     final Map<List<UUID>, ListRecipe> listRecipes = new LinkedHashMap<>();
     final Map<List<UUID>, Share> shares = new LinkedHashMap<>();
     final List<Integer> checks = new ArrayList<>();
+    final Map<UUID, List<NotebookFacts.CupboardSkip>> skips = new LinkedHashMap<>();
+    final Map<UUID, Instant> ordered = new LinkedHashMap<>();
+    final Map<UUID, Instant> sourced = new LinkedHashMap<>();
     final Map<UUID, Meal> meals = new LinkedHashMap<>();
     final Map<UUID, Instant> removedMeals = new LinkedHashMap<>();
 
@@ -249,7 +255,8 @@ final class InMemory
     }
 
     @Override
-    public void replaceAisles(UUID storeId, List<Aisle> aisles) {
+    public void replaceAisles(UUID storeId, List<Aisle> aisles, Instant at) {
+        ordered.putIfAbsent(storeId, at);
         Store store = stores.get(storeId);
         stores.put(storeId, new Store(storeId, store.householdId(), store.name(), store.createdAt(), aisles));
     }
@@ -529,6 +536,8 @@ final class InMemory
     @Override
     public void saveCupboardCheck(UUID householdId, Instant checkedAt, int skipped) {
         checks.add(skipped);
+        skips.computeIfAbsent(householdId, key -> new ArrayList<>())
+                .add(new NotebookFacts.CupboardSkip(checkedAt, skipped));
     }
 
     @Override
@@ -588,6 +597,55 @@ final class InMemory
     @Override
     public void removeMeal(UUID mealId, Instant removedAt) {
         removedMeals.put(mealId, removedAt);
+    }
+
+    @Override
+    public void markSourced(UUID recipeId, Instant sourcedAt) {
+        sourced.putIfAbsent(recipeId, sourcedAt);
+    }
+
+    @Override
+    public NotebookFacts read(UUID householdId) {
+        return new NotebookFacts(
+                findByHousehold(householdId).stream()
+                        .map(Member::enrolledAt)
+                        .filter(Objects::nonNull)
+                        .toList(),
+                lists.values().stream()
+                        .filter(list -> list.finishedAt() != null && belongs(list, householdId))
+                        .map(list -> {
+                            List<ListItem> taken = findTakenItems(List.of(list.id()));
+                            return new NotebookFacts.FinishedList(
+                                    list.startedAt(), list.finishedAt(), list.carriedAgain(), taken.size(), (int)
+                                            taken.stream()
+                                                    .map(ListItem::takenBy)
+                                                    .distinct()
+                                                    .count());
+                        })
+                        .toList(),
+                stores.values().stream()
+                        .filter(store -> store.householdId().equals(householdId))
+                        .map(store -> new NotebookFacts.StoreHistory(store.createdAt(), ordered.get(store.id())))
+                        .toList(),
+                recipes.values().stream()
+                        .filter(recipe -> recipe.householdId().equals(householdId))
+                        .map(recipe -> new NotebookFacts.RecipeHistory(
+                                recipe.id(),
+                                recipe.createdAt(),
+                                sourced.getOrDefault(
+                                        recipe.id(), recipe.sourceUrl() == null ? null : recipe.createdAt()),
+                                removedRecipes.get(recipe.id())))
+                        .toList(),
+                cookings.entrySet().stream()
+                        .filter(entry -> entry.getKey().get(0).equals(householdId))
+                        .map(entry -> new NotebookFacts.Cooked(
+                                entry.getValue().recipeId(), entry.getValue().cookedAt()))
+                        .toList(),
+                meals.values().stream()
+                        .filter(meal -> meal.householdId().equals(householdId))
+                        .map(meal -> new NotebookFacts.MealHistory(meal, removedMeals.get(meal.id())))
+                        .toList(),
+                skips.getOrDefault(householdId, List.of()));
     }
 
     static final class MovingClock extends Clock {

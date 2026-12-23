@@ -95,7 +95,7 @@ class MenuPersistenceIT {
 
     private Meal meal(Recipe recipe, LocalDate day, MealSlot slot) {
         Meal meal = new Meal(
-                UUID.randomUUID(), recipe.householdId(), recipe.id(), day, slot, 2, UUID.randomUUID(), NOW, null);
+                UUID.randomUUID(), recipe.householdId(), recipe.id(), day, slot, 2, UUID.randomUUID(), NOW, null, null);
         meals.save(meal);
         return meal;
     }
@@ -127,10 +127,10 @@ class MenuPersistenceIT {
             assertThat(meals.hasMealsOf(home, soup.id())).isTrue();
             assertThat(meals.hasMealsOf(other, soup.id())).isFalse();
 
-            meals.save(monday.covering(3).cooked(NOW));
+            meals.save(monday.covering(3, NOW).cooked(NOW));
             reload();
             assertThat(meals.findMeal(home, monday.id()))
-                    .contains(monday.covering(3).cooked(NOW));
+                    .contains(monday.covering(3, NOW).cooked(NOW));
 
             meals.removeMeal(monday.id(), NOW);
             reload();

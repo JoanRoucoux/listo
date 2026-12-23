@@ -25,6 +25,7 @@ import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayDeque;
@@ -100,6 +101,7 @@ public class MenuService
                     plan.meals(),
                     plan.mutationId(),
                     clock.instant(),
+                    null,
                     null);
             place(meal, inWeek(householdId, week));
             announce(author);
@@ -114,7 +116,11 @@ public class MenuService
         Meal meal = meals.findMeal(householdId, mealId).orElseThrow(MealNotFoundException::new);
         Week week = Week.of(meal.day());
         if (meal.meals() != count) {
-            place(meal.covering(count), inWeek(householdId, week));
+            Instant now = clock.instant();
+            place(meal.covering(count, now), inWeek(householdId, week));
+            Meal former = meal.formerShape();
+            meals.save(former);
+            meals.removeMeal(former.id(), now);
             announce(author);
         }
         return view(householdId, week);
@@ -190,6 +196,7 @@ public class MenuService
                     1,
                     UUID.randomUUID(),
                     clock.instant(),
+                    null,
                     null);
             if (meal.fitsBeside(present)) {
                 meals.save(meal);

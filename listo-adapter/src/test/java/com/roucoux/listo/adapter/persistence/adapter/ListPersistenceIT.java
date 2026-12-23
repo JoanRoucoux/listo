@@ -167,7 +167,7 @@ class ListPersistenceIT {
         entities.flush();
 
         households.lock(store.householdId());
-        households.replaceAisles(store.id(), List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS));
+        households.replaceAisles(store.id(), List.of(Aisle.BAKERY, Aisle.FRESH, Aisle.DRINKS), NOW);
         entities.flush();
         entities.clear();
 

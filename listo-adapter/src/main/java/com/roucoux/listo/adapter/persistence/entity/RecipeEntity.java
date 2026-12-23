@@ -39,6 +39,9 @@ public class RecipeEntity {
 
     private Instant removedAt;
 
+    @Column(updatable = false)
+    private Instant sourcedAt;
+
     protected RecipeEntity() {}
 
     public RecipeEntity(
@@ -102,6 +105,10 @@ public class RecipeEntity {
 
     public Instant removedAt() {
         return removedAt;
+    }
+
+    public Instant sourcedAt() {
+        return sourcedAt;
     }
 
     public void remove(Instant at) {

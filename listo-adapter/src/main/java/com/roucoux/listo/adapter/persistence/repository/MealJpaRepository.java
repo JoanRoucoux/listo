@@ -27,4 +27,6 @@ public interface MealJpaRepository extends JpaRepository<MealEntity, UUID> {
             """)
     List<LocalDate> findDaysBefore(
             @Param("householdId") UUID householdId, @Param("before") LocalDate before, Limit limit);
+
+    List<MealEntity> findByHouseholdId(UUID householdId);
 }

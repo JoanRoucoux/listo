@@ -45,6 +45,8 @@ public class MealEntity {
 
     private Instant removedAt;
 
+    private Instant stretchedAt;
+
     protected MealEntity() {}
 
     public MealEntity(
@@ -56,7 +58,8 @@ public class MealEntity {
             int meals,
             UUID mutationId,
             Instant plannedAt,
-            Instant cookedAt) {
+            Instant cookedAt,
+            Instant stretchedAt) {
         this.id = id;
         this.householdId = householdId;
         this.recipeId = recipeId;
@@ -66,6 +69,7 @@ public class MealEntity {
         this.mutationId = mutationId;
         this.plannedAt = plannedAt;
         this.cookedAt = cookedAt;
+        this.stretchedAt = stretchedAt;
     }
 
     public UUID id() {
@@ -102,6 +106,14 @@ public class MealEntity {
 
     public Instant cookedAt() {
         return cookedAt;
+    }
+
+    public Instant stretchedAt() {
+        return stretchedAt;
+    }
+
+    public Instant removedAt() {
+        return removedAt;
     }
 
     public void remove(Instant at) {

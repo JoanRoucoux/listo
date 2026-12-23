@@ -84,6 +84,7 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 
 - Weeks go from Monday to Sunday and days are those of `Europe/Paris`: the `ZoneId` bean of `TimeConfig`, injected beside the `Clock`, never the zone of the server. Dates before 2000 or after 2999 are refused.
 - `meal.planned_at` is set by a plan and a copy, not by a stretch. Past weeks accept writes, so it is what tells whether a meal came after its week was over.
+- Copying a week fills its free evenings from today on, in Europe/Paris: an evening already gone stays empty.
 - A meal covers `meals` slots in a row within its week; the leftovers are not stored. No database constraint keeps two meals off a slot: the household lock and `Meal.fitsBeside` do.
 - Removing a meal only sets `removed_at`, so that a late retry of its `mutationId` plans nothing again. Every reading of the repository leaves removed meals out, `hasPlanned` excepted.
 - A cooking marks the meal it names, or else the earliest uncooked meal of the recipe from Monday to today; a meal already cooked, removed or of another recipe is left alone and the cooking is still counted.

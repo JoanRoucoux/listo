@@ -7,7 +7,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import com.roucoux.listo.application.mapper.AccountRestMapper;
 import com.roucoux.listo.application.mapper.CatalogueRestMapper;
 import com.roucoux.listo.application.mapper.EnrolmentRestMapper;
+import com.roucoux.listo.application.mapper.HistoryRestMapper;
 import com.roucoux.listo.application.mapper.HouseholdRestMapper;
+import com.roucoux.listo.application.mapper.MenuRestMapper;
 import com.roucoux.listo.application.mapper.RecipeRestMapper;
 import com.roucoux.listo.application.mapper.SessionRestMapper;
 import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
@@ -17,8 +19,10 @@ import com.roucoux.listo.domain.model.RecoveryEntry;
 import com.roucoux.listo.domain.port.in.AddItemUseCase;
 import com.roucoux.listo.domain.port.in.AddToListUseCase;
 import com.roucoux.listo.domain.port.in.ChangeItemUseCase;
+import com.roucoux.listo.domain.port.in.ChangeMealUseCase;
 import com.roucoux.listo.domain.port.in.CompleteEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.CookRecipeUseCase;
+import com.roucoux.listo.domain.port.in.CopyWeekUseCase;
 import com.roucoux.listo.domain.port.in.CreateHouseholdUseCase;
 import com.roucoux.listo.domain.port.in.CreateInvitationUseCase;
 import com.roucoux.listo.domain.port.in.CreateRecipeUseCase;
@@ -28,17 +32,24 @@ import com.roucoux.listo.domain.port.in.DescribeSessionUseCase;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.FinishListUseCase;
 import com.roucoux.listo.domain.port.in.GetListUseCase;
+import com.roucoux.listo.domain.port.in.GetMenuUseCase;
+import com.roucoux.listo.domain.port.in.GetRecapUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
 import com.roucoux.listo.domain.port.in.ImportRecipeUseCase;
 import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.domain.port.in.ListMembersUseCase;
 import com.roucoux.listo.domain.port.in.ListPasskeysUseCase;
+import com.roucoux.listo.domain.port.in.ListPastListsUseCase;
+import com.roucoux.listo.domain.port.in.ListPastWeeksUseCase;
 import com.roucoux.listo.domain.port.in.ListRecipesUseCase;
 import com.roucoux.listo.domain.port.in.ListStoresUseCase;
+import com.roucoux.listo.domain.port.in.ListUsualArticlesUseCase;
 import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
+import com.roucoux.listo.domain.port.in.PlanMealUseCase;
 import com.roucoux.listo.domain.port.in.PreviewEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.RegisterPasskeyUseCase;
 import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
+import com.roucoux.listo.domain.port.in.RemoveMealUseCase;
 import com.roucoux.listo.domain.port.in.RemoveRecipeUseCase;
 import com.roucoux.listo.domain.port.in.RemoveStoreUseCase;
 import com.roucoux.listo.domain.port.in.RenameStoreUseCase;
@@ -58,7 +69,9 @@ import com.roucoux.listo.infrastructure.config.SecurityConfig;
 import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
+import com.roucoux.listo.infrastructure.transaction.HistoryTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
+import com.roucoux.listo.infrastructure.transaction.MenuTransaction;
 import com.roucoux.listo.infrastructure.transaction.RecipeTransaction;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
 import com.roucoux.listo.infrastructure.transaction.StoreTransaction;
@@ -98,6 +111,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     StoreTransaction.class,
     RecipeTransaction.class,
     RecipeRestMapper.class,
+    MenuTransaction.class,
+    MenuRestMapper.class,
+    HistoryTransaction.class,
+    HistoryRestMapper.class,
     ImportThrottle.class
 })
 abstract class ControllerSupport {
@@ -215,6 +232,33 @@ abstract class ControllerSupport {
 
     @MockitoBean
     CookRecipeUseCase cooking;
+
+    @MockitoBean
+    GetMenuUseCase readingMenu;
+
+    @MockitoBean
+    PlanMealUseCase planningMeals;
+
+    @MockitoBean
+    ChangeMealUseCase changingMeals;
+
+    @MockitoBean
+    RemoveMealUseCase removingMeals;
+
+    @MockitoBean
+    ListPastWeeksUseCase pastWeeks;
+
+    @MockitoBean
+    CopyWeekUseCase copyingWeeks;
+
+    @MockitoBean
+    ListPastListsUseCase pastLists;
+
+    @MockitoBean
+    GetRecapUseCase recaps;
+
+    @MockitoBean
+    ListUsualArticlesUseCase usualArticles;
 
     @MockitoBean
     ImportRecipeUseCase importing;

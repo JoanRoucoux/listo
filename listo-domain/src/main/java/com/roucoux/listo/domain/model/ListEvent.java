@@ -13,6 +13,7 @@ public record ListEvent(
         LIST_FINISHED("list-finished"),
         LIST_CHANGED("list-changed"),
         RECIPES_CHANGED("recipes-changed"),
+        MENU_CHANGED("menu-changed"),
         STORE_CHANGED("store-changed");
 
         private final String code;

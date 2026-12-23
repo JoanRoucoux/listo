@@ -58,6 +58,8 @@ class IngredientLineTest {
             1 cuillère à café de gingembre moulu | teaspoon | 1 | Gingembre moulu
             1 cuillerée à café de levure | teaspoon | 1 | Levure
             3 gousses d'ail | clove | 3 | Ail
+            1 kg 100 % boeuf | weight | 1000 | 100 % boeuf
+            1 kg 100% boeuf | weight | 1000 | 100% boeuf
             1 gousse d’ail | clove | 1 | Ail
             1 gousse de vanille | clove | 1 | Vanille
             une pincée de sel | pinch | 1 | Sel

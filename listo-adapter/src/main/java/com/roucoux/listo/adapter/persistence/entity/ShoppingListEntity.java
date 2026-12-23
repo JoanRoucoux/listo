@@ -28,16 +28,33 @@ public class ShoppingListEntity {
 
     private Instant finishedAt;
 
+    private Integer carried;
+
+    private Integer carriedAgain;
+
+    private Integer completeRecipes;
+
     protected ShoppingListEntity() {}
 
     public ShoppingListEntity(
-            UUID id, UUID storeId, long revision, Instant createdAt, Instant startedAt, Instant finishedAt) {
+            UUID id,
+            UUID storeId,
+            long revision,
+            Instant createdAt,
+            Instant startedAt,
+            Instant finishedAt,
+            Integer carried,
+            Integer carriedAgain,
+            Integer completeRecipes) {
         this.id = id;
         this.storeId = storeId;
         this.revision = revision;
         this.createdAt = createdAt;
         this.startedAt = startedAt;
         this.finishedAt = finishedAt;
+        this.carried = carried;
+        this.carriedAgain = carriedAgain;
+        this.completeRecipes = completeRecipes;
     }
 
     public UUID id() {
@@ -62,5 +79,17 @@ public class ShoppingListEntity {
 
     public Instant finishedAt() {
         return finishedAt;
+    }
+
+    public Integer carried() {
+        return carried;
+    }
+
+    public Integer carriedAgain() {
+        return carriedAgain;
+    }
+
+    public Integer completeRecipes() {
+        return completeRecipes;
     }
 }

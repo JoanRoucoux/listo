@@ -56,7 +56,7 @@ public class RecipeTransaction {
     }
 
     @Transactional
-    public RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId) {
-        return cooking.cook(memberId, recipeId, mutationId);
+    public RecipeView cook(UUID memberId, UUID recipeId, UUID mutationId, UUID mealId) {
+        return cooking.cook(memberId, recipeId, mutationId, mealId);
     }
 }

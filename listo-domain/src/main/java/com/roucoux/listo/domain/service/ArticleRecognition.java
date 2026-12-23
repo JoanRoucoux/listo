@@ -13,6 +13,8 @@ final class ArticleRecognition {
 
     private static final Set<String> COMPLEMENTS = Set.of("de", "d", "a", "au", "en");
 
+    private static final Set<String> DOUGHS = Set.of("brisee", "feuilletee", "sablee");
+
     private final List<Known> known;
 
     private record Known(Article article, String folded, List<String> written, List<String> words) {}
@@ -46,7 +48,7 @@ final class ArticleRecognition {
     Optional<Aisle> aisle(String name) {
         List<String> words = words(name);
         List<Aisle> aisles = known.stream()
-                .filter(candidate -> Collections.indexOfSubList(words, candidate.words()) >= 0)
+                .filter(candidate -> mentions(words, candidate.words()))
                 .map(candidate -> candidate.article().aisle())
                 .distinct()
                 .toList();
@@ -56,7 +58,14 @@ final class ArticleRecognition {
     private static boolean starts(List<String> line, List<String> article) {
         return article.size() < line.size()
                 && line.subList(0, article.size()).equals(article)
-                && !COMPLEMENTS.contains(line.get(article.size()));
+                && !COMPLEMENTS.contains(line.get(article.size()))
+                && !DOUGHS.contains(singular(line.get(article.size())));
+    }
+
+    private static boolean mentions(List<String> line, List<String> article) {
+        int start = Collections.indexOfSubList(line, article);
+        int next = start + article.size();
+        return start >= 0 && (next == line.size() || !DOUGHS.contains(line.get(next)));
     }
 
     private static List<String> written(String name) {
@@ -64,10 +73,12 @@ final class ArticleRecognition {
     }
 
     private static List<String> words(String name) {
-        return written(name).stream()
-                .map(word -> word.length() > 2 && (word.endsWith("s") || word.endsWith("x"))
-                        ? word.substring(0, word.length() - 1)
-                        : word)
-                .toList();
+        return written(name).stream().map(ArticleRecognition::singular).toList();
+    }
+
+    private static String singular(String word) {
+        return word.length() > 2 && (word.endsWith("s") || word.endsWith("x"))
+                ? word.substring(0, word.length() - 1)
+                : word;
     }
 }

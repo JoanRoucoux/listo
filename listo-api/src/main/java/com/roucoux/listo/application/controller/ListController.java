@@ -1,5 +1,6 @@
 package com.roucoux.listo.application.controller;
 
+import com.roucoux.listo.application.mapper.HistoryRestMapper;
 import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
 import com.roucoux.listo.domain.model.ItemChange;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
@@ -10,8 +11,12 @@ import com.roucoux.listo.generated.model.ItemTaken;
 import com.roucoux.listo.generated.model.ListAddition;
 import com.roucoux.listo.generated.model.ListChange;
 import com.roucoux.listo.generated.model.ListCompletion;
+import com.roucoux.listo.generated.model.ListRecap;
+import com.roucoux.listo.generated.model.PastList;
 import com.roucoux.listo.generated.model.ShoppingList;
+import com.roucoux.listo.infrastructure.transaction.HistoryTransaction;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,11 +29,20 @@ class ListController implements ListApi {
     private final FindMemberUseCase members;
     private final ShoppingListTransaction lists;
     private final ShoppingListRestMapper mapper;
+    private final HistoryTransaction history;
+    private final HistoryRestMapper historyMapper;
 
-    ListController(FindMemberUseCase members, ShoppingListTransaction lists, ShoppingListRestMapper mapper) {
+    ListController(
+            FindMemberUseCase members,
+            ShoppingListTransaction lists,
+            ShoppingListRestMapper mapper,
+            HistoryTransaction history,
+            HistoryRestMapper historyMapper) {
         this.members = members;
         this.lists = lists;
         this.mapper = mapper;
+        this.history = history;
+        this.historyMapper = historyMapper;
     }
 
     @Override
@@ -85,6 +99,16 @@ class ListController implements ListApi {
     public ResponseEntity<ShoppingList> finishList(ListCompletion completion) {
         return ResponseEntity.ok(mapper.toList(lists.finish(
                 memberId(), completion.getListId(), Bodies.withoutNull(completion.getForgottenItemIds()))));
+    }
+
+    @Override
+    public ResponseEntity<List<PastList>> listPastLists(UUID storeId) {
+        return ResponseEntity.ok(historyMapper.toPastLists(history.pastLists(memberId(), storeId)));
+    }
+
+    @Override
+    public ResponseEntity<ListRecap> getRecap(UUID listId) {
+        return ResponseEntity.ok(historyMapper.toRecap(history.recap(memberId(), listId)));
     }
 
     private UUID memberId() {

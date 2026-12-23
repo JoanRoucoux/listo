@@ -1,6 +1,7 @@
 package com.roucoux.listo.domain.port.out;
 
 import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.Shopping;
 import com.roucoux.listo.domain.model.ShoppingList;
 import java.time.Instant;
 import java.util.Collection;
@@ -18,6 +19,12 @@ public interface ShoppingListRepositoryPort {
     Optional<ShoppingList> findListOfItem(UUID householdId, UUID itemId);
 
     boolean hasFinished(UUID householdId);
+
+    List<ShoppingList> findFinished(UUID storeId, int limit);
+
+    List<ListItem> findTakenItems(Collection<UUID> listIds);
+
+    List<Shopping> findTimed(UUID householdId, int minimumTaken);
 
     Map<UUID, Integer> countLeft(Collection<UUID> storeIds);
 

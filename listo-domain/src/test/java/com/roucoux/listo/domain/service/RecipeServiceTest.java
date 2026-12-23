@@ -196,7 +196,7 @@ class RecipeServiceTest {
         assertThat(world.recipes.recipes(alex)).isEmpty();
         assertThatThrownBy(() -> world.recipes.update(alex, recipe, draft("Flan", milkIngredient())))
                 .isInstanceOf(RecipeNotFoundException.class);
-        assertThatThrownBy(() -> world.recipes.cook(alex, recipe, UUID.randomUUID()))
+        assertThatThrownBy(() -> world.recipes.cook(alex, recipe, UUID.randomUUID(), null))
                 .isInstanceOf(RecipeNotFoundException.class);
         assertThatThrownBy(() -> world.recipes.removeRecipe(alex, UUID.randomUUID()))
                 .isInstanceOf(RecipeNotFoundException.class);
@@ -237,14 +237,14 @@ class RecipeServiceTest {
         UUID recipe = create("Flan").recipe().id();
         UUID mutation = UUID.randomUUID();
 
-        world.recipes.cook(alex, recipe, mutation);
+        world.recipes.cook(alex, recipe, mutation, null);
         world.store.events.clear();
-        RecipeView again = world.recipes.cook(alex, recipe, mutation);
+        RecipeView again = world.recipes.cook(alex, recipe, mutation, null);
 
         assertThat(again.cookedCount()).isEqualTo(1);
         assertThat(events()).isEmpty();
         world.store.clock.advance(Duration.ofDays(1));
-        RecipeView twice = world.recipes.cook(alex, recipe, UUID.randomUUID());
+        RecipeView twice = world.recipes.cook(alex, recipe, UUID.randomUUID(), null);
         assertThat(twice.cookedCount()).isEqualTo(2);
         assertThat(twice.lastCookedAt()).isEqualTo(world.store.clock.instant());
     }
@@ -255,7 +255,7 @@ class RecipeServiceTest {
         world.store.locks.clear();
 
         world.recipes.update(alex, recipe, draft("Flan", milkIngredient()));
-        world.recipes.cook(alex, recipe, UUID.randomUUID());
+        world.recipes.cook(alex, recipe, UUID.randomUUID(), null);
         world.recipes.removeRecipe(alex, recipe);
 
         assertThat(world.store.locks).hasSize(3);

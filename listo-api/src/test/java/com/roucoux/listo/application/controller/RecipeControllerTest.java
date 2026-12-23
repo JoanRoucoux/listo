@@ -153,11 +153,27 @@ class RecipeControllerTest extends ControllerSupport {
     @Test
     void saysThatARecipeWasCooked() throws Exception {
         var session = member();
-        when(cooking.cook(ALEX_ID, RECIPE, MUTATION)).thenReturn(view(30, 1));
+        when(cooking.cook(ALEX_ID, RECIPE, MUTATION, null)).thenReturn(view(30, 1));
 
         send(session, "POST", "/recipes/" + RECIPE + "/cookings", "{\"mutationId\":\"" + MUTATION + "\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cookedCount").value(1));
+    }
+
+    @Test
+    void saysWhichPlannedMealWasCooked() throws Exception {
+        var session = member();
+        UUID meal = UUID.fromString("00000000-0000-0000-0000-000000000104");
+        when(cooking.cook(ALEX_ID, RECIPE, MUTATION, meal)).thenReturn(view(30, 1));
+
+        send(
+                        session,
+                        "POST",
+                        "/recipes/" + RECIPE + "/cookings",
+                        "{\"mutationId\":\"" + MUTATION + "\",\"mealId\":\"" + meal + "\"}")
+                .andExpect(status().isOk());
+
+        verify(cooking).cook(ALEX_ID, RECIPE, MUTATION, meal);
     }
 
     @ParameterizedTest
@@ -193,7 +209,7 @@ class RecipeControllerTest extends ControllerSupport {
         when(creatingRecipes.create(any(), any()))
                 .thenThrow(new RecipeLimitException())
                 .thenThrow(new InvalidRequestException());
-        when(cooking.cook(any(), any(), any())).thenThrow(new RecipeNotFoundException());
+        when(cooking.cook(any(), any(), any(), any())).thenThrow(new RecipeNotFoundException());
 
         send(session, "POST", "/recipes", DRAFT)
                 .andExpect(status().isUnprocessableContent())
@@ -260,7 +276,7 @@ class RecipeControllerTest extends ControllerSupport {
     @Test
     void addsToTheListAndWithdraws() throws Exception {
         var session = member();
-        ShoppingList list = new ShoppingList(RECIPE, ARTICLE, 2, NOW, null, null);
+        ShoppingList list = new ShoppingList(RECIPE, ARTICLE, 2, NOW, null, null, null, null, null);
         ListContent content = new ListContent(list, true, List.of(), List.of(new ListRecipe(RECIPE, "Flan", 6, NOW)));
         ListAddition addition = new ListAddition(
                 MUTATION,

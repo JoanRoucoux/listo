@@ -6,6 +6,8 @@ import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.InvalidNameException;
 import com.roucoux.listo.domain.exception.business.InvalidRequestException;
 import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
+import com.roucoux.listo.domain.exception.business.ListNotFoundException;
+import com.roucoux.listo.domain.exception.business.MealNotFoundException;
 import com.roucoux.listo.domain.exception.business.PasskeyNotFoundException;
 import com.roucoux.listo.domain.exception.business.RecipeNotFoundException;
 import com.roucoux.listo.domain.exception.business.StoreNotFoundException;
@@ -55,6 +57,8 @@ class ApiExceptionHandler {
     @ExceptionHandler({
         ArticleNotFoundException.class,
         ItemNotFoundException.class,
+        ListNotFoundException.class,
+        MealNotFoundException.class,
         RecipeNotFoundException.class,
         StoreNotFoundException.class
     })

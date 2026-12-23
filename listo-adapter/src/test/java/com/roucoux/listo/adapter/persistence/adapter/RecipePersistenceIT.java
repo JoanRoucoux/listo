@@ -139,8 +139,8 @@ class RecipePersistenceIT {
         assertThat(recipes.findRecipes(home)).containsExactly(changed);
 
         UUID mutation = UUID.randomUUID();
-        recipes.saveCooking(home, recipe.id(), alex.id(), NOW, mutation);
-        recipes.saveCooking(home, recipe.id(), alex.id(), NOW.plusSeconds(5), UUID.randomUUID());
+        recipes.saveCooking(home, recipe.id(), alex.id(), NOW, mutation, null);
+        recipes.saveCooking(home, recipe.id(), alex.id(), NOW.plusSeconds(5), UUID.randomUUID(), null);
         assertThat(recipes.hasCooking(home, mutation)).isTrue();
         assertThat(recipes.hasCooking(other, mutation)).isFalse();
         assertThat(recipes.countCookings(List.of(recipe.id())))

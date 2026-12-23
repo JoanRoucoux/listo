@@ -54,9 +54,9 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 
 ## Shopping list
 
-- **Lock order: every write to the stores, the aisles or a list locks the household row first** (`HouseholdRepositoryPort.lock`), then reads the stores and the active list, checks the mutation id and only then touches articles and items. Articles and mutation ids are shared by every store of a household, and a completion opens the next list in parallel, so neither a store row nor a list row is enough. Any new write of this kind takes the same lock before it reads anything it will change.
+- **Lock order: every write to the stores, the aisles, a list, the recipes or the menu locks the household row first** (`HouseholdRepositoryPort.lock`), then reads the stores and the active list, checks the mutation id and only then touches articles and items. Articles and mutation ids are shared by every store of a household, and a completion opens the next list in parallel, so neither a store row nor a list row is enough. Any new write of this kind takes the same lock before it reads anything it will change.
 - That lock must stay `FOR NO KEY UPDATE` (what Hibernate emits for `PESSIMISTIC_WRITE` on PostgreSQL): members, invitations and articles reference `household`, and `FOR UPDATE` would block their inserts (`ListConcurrencyIT` checks it with an invitation).
-- A blank `storeId` is a 400 (`BlankIdentifierAdvice`): Spring would otherwise convert it to null, which means the oldest store.
+- A blank `storeId` is a 400 (`BlankIdentifierAdvice`): Spring would otherwise convert it to null, which means the oldest store. A blank identifier in a JSON body is a 400 too (`JsonConfig`): Jackson would read it as absent, and an absent `mealId` marks a meal.
 - `GET /list` takes no lock and runs `REPEATABLE_READ`: it spans several statements, and a completion in between would otherwise answer the old list without its carried over items.
 - A write that changes nothing keeps the revision.
 - `list_item.quantity` stays the total. `list_item_recipe` holds the share each recipe brought to an item, `list_recipe` the recipes of a list with their portions. Withdrawing subtracts the share, never below zero; an item that reaches zero leaves, a taken item keeps its quantity and only loses the link. A quantity lowered by hand below the sum of the shares of its item lowers them to that quantity (largest remainder, a share at zero is deleted), so that a withdrawal never takes what a member added; a raise leaves them alone. A taken item that comes back through any addition drops its older shares. A recipe named again in an addition first gives back what it had brought, all in one revision and one `list-changed` event. Finishing copies the recipes of the carried items to the next list.
@@ -67,8 +67,22 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - **Removing a store only sets `removed_at`**: its lists and items stay. `HouseholdRepositoryPort.findStores` and `findStore` never return it, and it answers like a store of another household (404 `store-not-found`, or `item-not-found` for its items). A completion of one of its lists, like that of an unknown list, answers 404 `store-not-found` and never the list of another store. An item removal that points into it answers the list of the oldest store and changes nothing.
 - `first` of a list looks at every list of the household, removed stores included.
 - Store names are unique per household among the stores not removed, compared through `ArticleName.fold`. `store.folded_name` was backfilled in SQL by changeset 005 (`ListMigrationIT` compares it with `fold`); the adapter writes it since. The column stays nullable so that the previous API can still create a household between the migration and the restart, or after an image rollback: uniqueness is also checked by the domain on the names themselves. A rollback does not cover removed stores: the previous API ignores `removed_at`, so a removed oldest store comes back and receives writes that disappear again with the next upgrade.
-- A finished list keeps the taken and forgotten items; the others move to the new list with their identifier.
+- A finished list keeps the taken and forgotten items; the others move to the new list with their identifier. What is known of them only then is stored when finishing: `shopping_list.carried`, `carried_again` (those of the carried that had gone on before) and `complete_recipes` (recipes, removed ones included, whose every item left on the list was taken), and `list_item.carried`, the times a need went on, back to 0 when a taken item is added again. Lists finished before changeset 008 have the three list columns null, shown as 0. A new fact about the moved items needs its own column: it cannot be read back later.
 - **The starting catalogue is the `starter_article` table**, filled by changeset 004 and copied into `article` when a household is created. Its `folded_name` is written by hand in the SQL and must equal `ArticleName.fold(name)` (`ListSchemaIT` checks it); the web app folds the same way. A new starter article needs a new changeset, which also decides whether existing households get it.
+
+## Menu
+
+- Weeks go from Monday to Sunday and days are those of `Europe/Paris`: the `ZoneId` bean of `TimeConfig`, injected beside the `Clock`, never the zone of the server. Dates before 2000 or after 2999 are refused.
+- `meal.planned_at` is set by a plan and a copy, not by a stretch. Past weeks accept writes, so it is what tells whether a meal came after its week was over.
+- A meal covers `meals` slots in a row within its week; the leftovers are not stored. No database constraint keeps two meals off a slot: the household lock and `Meal.fitsBeside` do.
+- Removing a meal only sets `removed_at`, so that a late retry of its `mutationId` plans nothing again. Every reading of the repository leaves removed meals out, `hasPlanned` excepted.
+- A cooking marks the meal it names, or else the earliest uncooked meal of the recipe from Monday to today; a meal already cooked, removed or of another recipe is left alone and the cooking is still counted.
+
+## History
+
+- A shopping of less than 5 minutes or more than 4 hours has no duration and never makes the record.
+- The reads under `/lists` and `/articles/usual` cost a number of queries that does not grow with the lists (`HistoryIT`, on 500 of them).
+- A removed store has no past lists and no usual articles; the recap of one of its lists still answers, and its times still count for the record.
 
 ## Recipe import
 
@@ -81,7 +95,7 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 
 ## Live updates
 
-- `recipes-changed` carries no store, list or revision; `list-changed` carries no item: the client reads again.
+- `recipes-changed` and `menu-changed` carry no store, list or revision; `list-changed` carries no item: the client reads again.
 - Every write that changes something publishes a `ListEvent` through `ListEventPort` inside its transaction; `ListEventRelay` maps it once after the commit (`@TransactionalEventListener`, so a rollback says nothing) and `ListStreams` offers it to the household's streams. A write that changes nothing publishes nothing. Events may arrive out of order: the revision rule of the client absorbs it, do not add ordering on the server.
 - `GET /list/events` is written by hand (`ListEventsController`): the generators do not cover `text/event-stream`, so it is not a path of the contract, only its `ListEvent` schema is.
 - A writer never waits for a phone: each stream has a queue of 64 drained by its own virtual thread, and a full queue closes it. A member holds at most 10 streams.

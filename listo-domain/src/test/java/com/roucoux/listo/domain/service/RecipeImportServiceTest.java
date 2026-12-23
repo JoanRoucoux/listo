@@ -174,4 +174,17 @@ class RecipeImportServiceTest {
                 .containsExactly("Sel", "Poivre");
         assertThat(ingredient("sel, poivre").articleId()).isEqualTo(salt);
     }
+
+    @Test
+    void takesNoDoughForTheArticleItsFirstWordNames() {
+        article("Pâtes", Aisle.GROCERY, Unit.WEIGHT);
+
+        for (String written : List.of("2 pâtes brisées", "1 pâte brisée", "2 pâtes feuilletées", "1 pâte sablée")) {
+            assertThat(ingredient(written)).as(written).satisfies(dough -> {
+                assertThat(dough.articleId()).isNull();
+                assertThat(dough.aisle()).isNull();
+            });
+        }
+        assertThat(ingredient("2 pâtes brisées").name()).isEqualTo("Pâtes brisées");
+    }
 }

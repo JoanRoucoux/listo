@@ -1,6 +1,7 @@
 package com.roucoux.listo.adapter.persistence.repository;
 
 import com.roucoux.listo.adapter.persistence.entity.RecipeEntity;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,4 +16,6 @@ public interface RecipeJpaRepository extends JpaRepository<RecipeEntity, UUID> {
     boolean existsByIdAndHouseholdIdAndRemovedAtNotNull(UUID id, UUID householdId);
 
     int countByHouseholdIdAndRemovedAtIsNull(UUID householdId);
+
+    List<RecipeEntity> findByHouseholdIdAndIdIn(UUID householdId, Collection<UUID> ids);
 }

@@ -1,13 +1,44 @@
 package com.roucoux.listo.adapter.persistence.repository;
 
 import com.roucoux.listo.adapter.persistence.entity.ShoppingListEntity;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ShoppingListJpaRepository extends JpaRepository<ShoppingListEntity, UUID> {
 
+    record Left(UUID storeId, long items) {}
+
     Optional<ShoppingListEntity> findByStoreIdAndFinishedAtIsNull(UUID storeId);
 
-    boolean existsByStoreIdAndFinishedAtNotNull(UUID storeId);
+    @Query("""
+            select l from ShoppingListEntity l, StoreEntity s
+            where s.id = l.storeId and s.householdId = :householdId and l.id = :listId
+            """)
+    Optional<ShoppingListEntity> findOfHousehold(@Param("householdId") UUID householdId, @Param("listId") UUID listId);
+
+    @Query("""
+            select l from ShoppingListEntity l, StoreEntity s, ListItemEntity i
+            where s.id = l.storeId and s.householdId = :householdId and i.listId = l.id and i.id = :itemId
+            """)
+    Optional<ShoppingListEntity> findHolding(@Param("householdId") UUID householdId, @Param("itemId") UUID itemId);
+
+    @Query("""
+            select count(l) > 0 from ShoppingListEntity l, StoreEntity s
+            where s.id = l.storeId and s.householdId = :householdId and l.finishedAt is not null
+            """)
+    boolean hasFinished(@Param("householdId") UUID householdId);
+
+    @Query("""
+            select new com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository$Left(
+                l.storeId, count(i))
+            from ShoppingListEntity l, ListItemEntity i
+            where i.listId = l.id and l.storeId in :storeIds and l.finishedAt is null and i.takenAt is null
+            group by l.storeId
+            """)
+    List<Left> countLeft(@Param("storeIds") Collection<UUID> storeIds);
 }

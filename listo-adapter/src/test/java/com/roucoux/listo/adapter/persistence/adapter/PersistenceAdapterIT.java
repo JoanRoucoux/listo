@@ -133,10 +133,11 @@ class PersistenceAdapterIT {
         entities.flush();
         entities.clear();
 
-        assertThat(households.findStoreOf(home))
+        assertThat(households.findStores(home).stream().findFirst())
                 .map(Store::aisles)
                 .contains(List.of(Aisle.BAKERY, Aisle.FRUITS_VEGETABLES, Aisle.FRESH));
-        assertThat(households.findStoreOf(UUID.randomUUID())).isEmpty();
+        assertThat(households.findStores(UUID.randomUUID()).stream().findFirst())
+                .isEmpty();
     }
 
     @Test

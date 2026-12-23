@@ -31,20 +31,22 @@ class ListController implements ListApi {
     }
 
     @Override
-    public ResponseEntity<ShoppingList> getList() {
-        return ResponseEntity.ok(mapper.toList(lists.list(memberId())));
+    public ResponseEntity<ShoppingList> getList(UUID storeId) {
+        return ResponseEntity.ok(mapper.toList(lists.list(memberId(), storeId)));
     }
 
     @Override
-    public ResponseEntity<ListChange> addItem(ItemAddition addition) {
+    public ResponseEntity<ListChange> addItem(ItemAddition addition, UUID storeId) {
         if ((addition.getArticleId() == null) == (addition.getArticle() == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exactly one of articleId and article");
         }
         UUID memberId = memberId();
         ItemChange change = addition.getArticleId() != null
-                ? lists.add(memberId, addition.getMutationId(), addition.getArticleId(), addition.getQuantity())
+                ? lists.add(
+                        memberId, storeId, addition.getMutationId(), addition.getArticleId(), addition.getQuantity())
                 : lists.add(
                         memberId,
+                        storeId,
                         addition.getMutationId(),
                         mapper.toNewArticle(addition.getArticle()),
                         addition.getQuantity());

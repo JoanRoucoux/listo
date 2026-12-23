@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public interface AddItemUseCase {
 
-    ItemChange add(UUID memberId, UUID mutationId, UUID articleId, int quantity);
+    ItemChange add(UUID memberId, UUID storeId, UUID mutationId, UUID articleId, int quantity);
 
-    ItemChange add(UUID memberId, UUID mutationId, NewArticle article, int quantity);
+    ItemChange add(UUID memberId, UUID storeId, UUID mutationId, NewArticle article, int quantity);
 }

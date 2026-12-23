@@ -7,12 +7,16 @@ import com.roucoux.listo.adapter.persistence.repository.HouseholdJpaRepository;
 import com.roucoux.listo.adapter.persistence.repository.StoreAisleJpaRepository;
 import com.roucoux.listo.adapter.persistence.repository.StoreJpaRepository;
 import com.roucoux.listo.domain.model.Aisle;
+import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Store;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 
@@ -36,13 +40,34 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
     }
 
     @Override
-    public Optional<Store> findStoreOf(UUID householdId) {
-        return stores.findFirstByHouseholdIdOrderByCreatedAt(householdId).map(this::toStore);
+    public void lock(UUID householdId) {
+        households.lockById(householdId).orElseThrow();
     }
 
     @Override
-    public Optional<Store> lockStoreOf(UUID householdId) {
-        return stores.lockByHouseholdId(householdId).map(this::toStore);
+    public List<Store> findStores(UUID householdId) {
+        return toStores(stores.findByHouseholdIdAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(householdId));
+    }
+
+    @Override
+    public Optional<Store> findStore(UUID householdId, UUID storeId) {
+        return stores.findByIdAndHouseholdIdAndRemovedAtIsNull(storeId, householdId)
+                .map(found -> toStores(List.of(found)).getFirst());
+    }
+
+    @Override
+    public boolean hasRemovedStore(UUID householdId, UUID storeId) {
+        return stores.existsByIdAndHouseholdIdAndRemovedAtNotNull(storeId, householdId);
+    }
+
+    @Override
+    public void rename(UUID storeId, String name) {
+        stores.findById(storeId).orElseThrow().rename(name, ArticleName.fold(name));
+    }
+
+    @Override
+    public void remove(UUID storeId, Instant removedAt) {
+        stores.findById(storeId).orElseThrow().remove(removedAt);
     }
 
     @Override
@@ -59,7 +84,8 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
 
     @Override
     public void save(Store store) {
-        stores.save(new StoreEntity(store.id(), store.householdId(), store.name(), store.createdAt()));
+        stores.save(new StoreEntity(
+                store.id(), store.householdId(), store.name(), ArticleName.fold(store.name()), store.createdAt()));
         saveAisles(store.id(), store.aisles());
     }
 
@@ -70,14 +96,22 @@ class HouseholdPersistenceAdapter implements HouseholdRepositoryPort {
                 .toList());
     }
 
-    private Store toStore(StoreEntity found) {
-        return new Store(
-                found.id(),
-                found.householdId(),
-                found.name(),
-                found.createdAt(),
-                aisles.findByStoreIdOrderByPosition(found.id()).stream()
-                        .map(row -> Aisle.ofCode(row.aisle()))
-                        .toList());
+    private List<Store> toStores(List<StoreEntity> found) {
+        Map<UUID, List<Aisle>> orders =
+                aisles
+                        .findByStoreIdInOrderByStoreIdAscPositionAsc(
+                                found.stream().map(StoreEntity::id).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                StoreAisleEntity::storeId,
+                                Collectors.mapping(row -> Aisle.ofCode(row.aisle()), Collectors.toList())));
+        return found.stream()
+                .map(store -> new Store(
+                        store.id(),
+                        store.householdId(),
+                        store.name(),
+                        store.createdAt(),
+                        orders.getOrDefault(store.id(), List.of())))
+                .toList();
     }
 }

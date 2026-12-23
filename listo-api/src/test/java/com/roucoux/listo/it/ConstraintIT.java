@@ -37,7 +37,8 @@ class ConstraintIT extends ApplicationSupport {
     void keepsOneAislePerPositionInAStore() {
         UUID household = household();
         UUID store = UUID.randomUUID();
-        jdbc.sql("insert into store values (?, ?, 'Marché', now())")
+        jdbc.sql("insert into store (id, household_id, name, folded_name, created_at)"
+                        + " values (?, ?, 'Marché', 'marche', now())")
                 .params(store, household)
                 .update();
         jdbc.sql("insert into store_aisle values (?, 0, 'fresh')").param(store).update();

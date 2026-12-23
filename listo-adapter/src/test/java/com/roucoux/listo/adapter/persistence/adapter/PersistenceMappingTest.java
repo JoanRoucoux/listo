@@ -1,7 +1,6 @@
 package com.roucoux.listo.adapter.persistence.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -104,12 +103,17 @@ class PersistenceMappingTest {
         verify(stores).save(savedStore.capture());
         verify(aisles).saveAll(anyList());
         when(households.findById(home.id())).thenReturn(Optional.of(savedHome.getValue()));
-        when(stores.findFirstByHouseholdIdOrderByCreatedAt(home.id())).thenReturn(Optional.of(savedStore.getValue()));
-        when(aisles.findByStoreIdOrderByPosition(any()))
+        when(stores.findByHouseholdIdAndRemovedAtIsNullOrderByCreatedAtAscIdAsc(home.id()))
+                .thenReturn(List.of(savedStore.getValue()));
+        when(stores.findByIdAndHouseholdIdAndRemovedAtIsNull(store.id(), home.id()))
+                .thenReturn(Optional.of(savedStore.getValue()));
+        when(aisles.findByStoreIdInOrderByStoreIdAscPositionAsc(List.of(store.id())))
                 .thenReturn(List.of(new StoreAisleEntity(store.id(), "fresh", 0)));
 
         assertThat(adapter.findHousehold(home.id())).contains(home);
-        assertThat(adapter.findStoreOf(home.id())).contains(store);
+        assertThat(adapter.findStores(home.id())).containsExactly(store);
+        assertThat(adapter.findStore(home.id(), store.id())).contains(store);
+        assertThat(savedStore.getValue().foldedName()).isEqualTo("marche");
     }
 
     @Test

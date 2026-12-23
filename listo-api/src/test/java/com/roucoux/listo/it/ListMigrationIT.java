@@ -2,8 +2,11 @@ package com.roucoux.listo.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roucoux.listo.domain.model.ArticleName;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import liquibase.Contexts;
 import liquibase.LabelExpression;
@@ -22,6 +25,59 @@ class ListMigrationIT {
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    @Test
+    void foldsTheNamesOfTheStoresThatAlreadyExistAsTheApplicationDoes() throws Exception {
+        List<String> names = List.of(
+                "Marché",
+                "ÉPICERIE  À CÔTÉ",
+                "Çà et Là",
+                "Œufs & Cætera",
+                "ŒUVRE",
+                "L’Étal d'Été",
+                "Boulangerie Noël ïÎ ûÜ ÿŸ",
+                "Le\u00a0Petit\u202fCoin",
+                "Li\u00addl\u200b");
+        try (Connection connection = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Liquibase liquibase = new Liquibase(
+                        "db/changelog/changelog-master.xml",
+                        new ClassLoaderResourceAccessor(),
+                        new JdbcConnection(connection))) {
+            JdbcClient jdbc = JdbcClient.create(new SingleConnectionDataSource(connection, true));
+            liquibase.dropAll();
+            liquibase.update(4, new Contexts().toString());
+            UUID household = UUID.randomUUID();
+            jdbc.sql("insert into household values (?, 'Maison', now())")
+                    .param(household)
+                    .update();
+            names.forEach(name -> jdbc.sql("insert into store values (?, ?, ?, now())")
+                    .params(UUID.randomUUID(), household, name)
+                    .update());
+            connection.commit();
+
+            liquibase.update(new Contexts(), new LabelExpression());
+
+            assertThat(jdbc.sql("select name, folded_name from store")
+                            .query((row, index) -> Map.entry(row.getString(1), row.getString(2)))
+                            .list())
+                    .hasSize(names.size())
+                    .allSatisfy(store -> assertThat(store.getValue()).isEqualTo(ArticleName.fold(store.getKey())));
+
+            jdbc.sql("insert into store (id, household_id, name, created_at) values (?, ?, 'Halles', now())")
+                    .params(UUID.randomUUID(), household)
+                    .update();
+            connection.commit();
+
+            liquibase.rollback(1, new Contexts().toString());
+
+            assertThat(jdbc.sql("select count(*) from information_schema.columns"
+                                    + " where table_name = 'store' and column_name in ('folded_name', 'removed_at')")
+                            .query(Integer.class)
+                            .single())
+                    .isZero();
+        }
+    }
 
     @Test
     void givesTheHouseholdsAndStoresThatAlreadyExistACatalogueAndAnActiveList() throws Exception {

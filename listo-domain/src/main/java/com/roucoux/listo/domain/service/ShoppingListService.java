@@ -3,6 +3,7 @@ package com.roucoux.listo.domain.service;
 import com.roucoux.listo.domain.exception.business.ArticleExistsException;
 import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
+import com.roucoux.listo.domain.exception.business.StoreNotFoundException;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ItemChange;
 import com.roucoux.listo.domain.model.ListContent;
@@ -71,24 +72,25 @@ public class ShoppingListService
     }
 
     @Override
-    public ListContent list(UUID memberId) {
+    public ListContent list(UUID memberId, UUID storeId) {
         UUID householdId = Memberships.householdOf(members, memberId);
-        Store store = households.findStoreOf(householdId).orElseThrow();
+        Store store = Stores.target(households, householdId, storeId);
         return content(householdId, lists.findActive(store.id()));
     }
 
     @Override
-    public ItemChange add(UUID memberId, UUID mutationId, UUID articleId, int quantity) {
+    public ItemChange add(UUID memberId, UUID storeId, UUID mutationId, UUID articleId, int quantity) {
         return add(
                 memberId,
+                storeId,
                 mutationId,
                 householdId -> articles.findArticle(householdId, articleId).orElseThrow(ArticleNotFoundException::new),
                 quantity);
     }
 
     @Override
-    public ItemChange add(UUID memberId, UUID mutationId, NewArticle article, int quantity) {
-        return add(memberId, mutationId, householdId -> newArticle(householdId, article), quantity);
+    public ItemChange add(UUID memberId, UUID storeId, UUID mutationId, NewArticle article, int quantity) {
+        return add(memberId, storeId, mutationId, householdId -> newArticle(householdId, article), quantity);
     }
 
     @Override
@@ -109,7 +111,11 @@ public class ShoppingListService
 
     @Override
     public ItemChange remove(UUID memberId, UUID itemId) {
-        Active active = lock(memberId);
+        Member author = locked(memberId);
+        Store store = lists.findListOfItem(author.householdId(), itemId)
+                .flatMap(list -> households.findStore(author.householdId(), list.storeId()))
+                .orElseGet(() -> Stores.target(households, author.householdId(), null));
+        Active active = active(author, store.id());
         Optional<ListItem> found = active.item(item -> item.id().equals(itemId));
         if (found.isEmpty()) {
             return new ItemChange(active.list(), null);
@@ -123,7 +129,11 @@ public class ShoppingListService
 
     @Override
     public ListContent finish(UUID memberId, UUID listId, Set<UUID> forgottenItemIds) {
-        Active active = lock(memberId);
+        Member author = locked(memberId);
+        Store store = lists.findList(author.householdId(), listId)
+                .flatMap(found -> households.findStore(author.householdId(), found.storeId()))
+                .orElseThrow(StoreNotFoundException::new);
+        Active active = active(author, store.id());
         ShoppingList list = active.list();
         if (!list.id().equals(listId)) {
             return content(active.householdId(), list);
@@ -141,8 +151,10 @@ public class ShoppingListService
         return content(active.householdId(), next);
     }
 
-    private ItemChange add(UUID memberId, UUID mutationId, Function<UUID, Article> wanted, int quantity) {
-        Active active = lock(memberId);
+    private ItemChange add(UUID memberId, UUID storeId, UUID mutationId, Function<UUID, Article> wanted, int quantity) {
+        Member author = locked(memberId);
+        Active active = active(
+                author, Stores.target(households, author.householdId(), storeId).id());
         UUID householdId = active.householdId();
         Optional<UUID> applied = lists.findMutatedArticle(householdId, mutationId);
         if (applied.isPresent()) {
@@ -168,7 +180,14 @@ public class ShoppingListService
     }
 
     private ItemChange update(UUID memberId, UUID itemId, UnaryOperator<ListItem> change, ListEvent.Type type) {
-        Active active = lock(memberId);
+        Member author = locked(memberId);
+        ShoppingList holding = lists.findListOfItem(author.householdId(), itemId)
+                .filter(list -> list.finishedAt() == null)
+                .filter(list -> households
+                        .findStore(author.householdId(), list.storeId())
+                        .isPresent())
+                .orElseThrow(ItemNotFoundException::new);
+        Active active = active(author, holding.storeId());
         ListItem item = active.item(candidate -> candidate.id().equals(itemId)).orElseThrow(ItemNotFoundException::new);
         ListItem updated = change.apply(item);
         if (updated.equals(item)) {
@@ -199,10 +218,14 @@ public class ShoppingListService
         return article;
     }
 
-    private Active lock(UUID memberId) {
+    private Member locked(UUID memberId) {
         Member author = Memberships.housedMember(members, memberId);
-        Store store = households.lockStoreOf(author.householdId()).orElseThrow();
-        ShoppingList list = lists.findActive(store.id());
+        households.lock(author.householdId());
+        return author;
+    }
+
+    private Active active(Member author, UUID storeId) {
+        ShoppingList list = lists.findActive(storeId);
         return new Active(author, list, new ArrayList<>(lists.findItems(list.id())));
     }
 
@@ -240,7 +263,7 @@ public class ShoppingListService
                 .map(item -> new ListLine(
                         item, known.get(item.articleId()), people.get(item.addedBy()), people.get(item.takenBy())))
                 .toList();
-        return new ListContent(list, !lists.hasFinished(list.storeId()), lines);
+        return new ListContent(list, !lists.hasFinished(householdId), lines);
     }
 
     private Map<UUID, Member> membersOf(UUID householdId) {

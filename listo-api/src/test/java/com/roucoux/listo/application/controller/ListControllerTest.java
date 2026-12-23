@@ -7,6 +7,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +18,7 @@ import com.roucoux.listo.domain.exception.business.ArticleExistsException;
 import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.ItemNotFoundException;
+import com.roucoux.listo.domain.exception.business.StoreNotFoundException;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ItemChange;
@@ -26,6 +29,7 @@ import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.NewArticle;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Unit;
+import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -46,6 +50,7 @@ class ListControllerTest extends ControllerSupport {
     private static final UUID ITEM = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID ARTICLE = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final UUID MUTATION = UUID.fromString("00000000-0000-0000-0000-000000000004");
+    private static final UUID STORE = UUID.fromString("00000000-0000-0000-0000-000000000005");
 
     private static final String ADDITION =
             "{\"mutationId\":\"" + MUTATION + "\",\"articleId\":\"" + ARTICLE + "\",\"quantity\":2}";
@@ -70,7 +75,7 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void showsTheActiveList() throws Exception {
         var session = member();
-        when(reading.list(ALEX_ID)).thenReturn(new ListContent(ACTIVE, true, List.of(line(true))));
+        when(reading.list(ALEX_ID, null)).thenReturn(new ListContent(ACTIVE, true, List.of(line(true))));
 
         send(session, "GET", "/list", null)
                 .andExpect(status().isOk())
@@ -94,7 +99,7 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void leavesOutWhatIsAbsent() throws Exception {
         var session = member();
-        when(reading.list(ALEX_ID))
+        when(reading.list(ALEX_ID, null))
                 .thenReturn(new ListContent(
                         new ShoppingList(LIST, UUID.randomUUID(), 0, NOW, null, null), false, List.of(line(false))));
 
@@ -107,7 +112,7 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void addsAKnownArticle() throws Exception {
         var session = member();
-        when(adding.add(ALEX_ID, MUTATION, ARTICLE, 2)).thenReturn(new ItemChange(ACTIVE, line(false)));
+        when(adding.add(ALEX_ID, null, MUTATION, ARTICLE, 2)).thenReturn(new ItemChange(ACTIVE, line(false)));
 
         send(session, "POST", "/list/items", ADDITION)
                 .andExpect(status().isOk())
@@ -117,10 +122,40 @@ class ListControllerTest extends ControllerSupport {
     }
 
     @Test
+    void worksOnTheStoreNamedByTheQuery() throws Exception {
+        var session = member();
+        when(reading.list(ALEX_ID, STORE)).thenReturn(new ListContent(ACTIVE, false, List.of()));
+        when(adding.add(ALEX_ID, STORE, MUTATION, ARTICLE, 2)).thenReturn(new ItemChange(ACTIVE, line(false)));
+
+        send(session, "GET", "/list?storeId=" + STORE, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(LIST.toString()));
+        send(session, "POST", "/list/items?storeId=" + STORE, ADDITION)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.item.name").value("Soda"));
+    }
+
+    @Test
+    void answersNotFoundForAStoreThatIsNotThere() throws Exception {
+        var session = member();
+        when(reading.list(ALEX_ID, STORE)).thenThrow(new StoreNotFoundException());
+        when(adding.add(ALEX_ID, STORE, MUTATION, ARTICLE, 2)).thenThrow(new StoreNotFoundException());
+
+        send(session, "GET", "/list?storeId=" + STORE, null)
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("store-not-found"));
+        send(session, "POST", "/list/items?storeId=" + STORE, ADDITION)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("store-not-found"));
+        send(session, "GET", "/list?storeId=nope", null).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void addsANewArticle() throws Exception {
         var session = member();
         NewArticle soda = new NewArticle("soda", Aisle.DRINKS, Unit.PACK);
-        when(adding.add(ALEX_ID, MUTATION, soda, 2)).thenReturn(new ItemChange(ACTIVE, null));
+        when(adding.add(ALEX_ID, null, MUTATION, soda, 2)).thenReturn(new ItemChange(ACTIVE, null));
 
         send(
                         session,
@@ -159,7 +194,7 @@ class ListControllerTest extends ControllerSupport {
     @Test
     void wordsTheRefusalsOfAnAddition() throws Exception {
         var session = member();
-        when(adding.add(ALEX_ID, MUTATION, ARTICLE, 2))
+        when(adding.add(ALEX_ID, null, MUTATION, ARTICLE, 2))
                 .thenThrow(new ArticleNotFoundException())
                 .thenThrow(new ArticleExistsException());
 
@@ -241,6 +276,35 @@ class ListControllerTest extends ControllerSupport {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"", "%20"})
+    void refusesABlankStoreIdRatherThanWorkingOnTheOldestStore(String blank) throws Exception {
+        var session = member();
+
+        for (var answer : List.of(
+                mockMvc.perform(get(URI.create("/list?storeId=" + blank)).with(session)),
+                mockMvc.perform(post(URI.create("/list/items?storeId=" + blank))
+                        .with(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ADDITION)))) {
+            answer.andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        verifyNoInteractions(reading, adding);
+    }
+
+    @Test
+    void answersNotFoundWhenTheListToFinishIsNotThere() throws Exception {
+        var session = member();
+        when(finishing.finish(ALEX_ID, LIST, Set.of())).thenThrow(new StoreNotFoundException());
+
+        send(session, "POST", "/list/completion", "{\"listId\":\"" + LIST + "\",\"forgottenItemIds\":[]}")
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("store-not-found"));
+    }
+
+    @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             value = {
@@ -256,8 +320,8 @@ class ListControllerTest extends ControllerSupport {
     void refusesAMemberWithoutHousehold(String method, String path, String body) throws Exception {
         var session = member();
         var missing = new HouseholdMissingException();
-        when(reading.list(any())).thenThrow(missing);
-        when(adding.add(any(), any(), any(UUID.class), anyInt())).thenThrow(missing);
+        when(reading.list(any(), any())).thenThrow(missing);
+        when(adding.add(any(), any(), any(), any(UUID.class), anyInt())).thenThrow(missing);
         when(changing.change(any(), any(), anyInt())).thenThrow(missing);
         when(removing.remove(any(), any())).thenThrow(missing);
         when(taking.take(any(), any(), anyBoolean())).thenThrow(missing);

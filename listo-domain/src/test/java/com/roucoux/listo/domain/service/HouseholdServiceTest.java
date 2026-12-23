@@ -25,7 +25,7 @@ class HouseholdServiceTest {
                 world.household.create(alex.member().id(), " Maison ", " Marché ", List.of(Aisle.BAKERY, Aisle.FRESH));
 
         assertThat(created.name()).isEqualTo("Maison");
-        var store = world.household.store(alex.member().id());
+        var store = world.stores.store(alex.member().id(), null);
         assertThat(store.name()).isEqualTo("Marché");
         assertThat(store.aisles()).containsExactly(Aisle.BAKERY, Aisle.FRESH);
     }
@@ -47,7 +47,7 @@ class HouseholdServiceTest {
                 .isInstanceOf(HouseholdMissingException.class);
         assertThatThrownBy(() -> world.household.invite(alex.member().id()))
                 .isInstanceOf(HouseholdMissingException.class);
-        assertThatThrownBy(() -> world.household.store(alex.member().id()))
+        assertThatThrownBy(() -> world.stores.store(alex.member().id(), null))
                 .isInstanceOf(HouseholdMissingException.class);
     }
 

@@ -73,8 +73,9 @@ class HouseholdIsolationIT extends ApplicationSupport {
         var removal = sam.browser().delete_("/list/items/" + item);
         assertThat(removal.getStatus()).isEqualTo(200);
         assertThat(Browser.<String>read(removal, "$.listId")).isEqualTo(listId(sam));
-        assertThat(Browser.<String>read(sam.browser().post_("/list/completion", completion(list)), "$.id"))
-                .isEqualTo(listId(sam));
+        var finishing = sam.browser().post_("/list/completion", completion(list));
+        assertThat(finishing.getStatus()).isEqualTo(404);
+        assertThat(Browser.<String>read(finishing, "$.code")).isEqualTo("store-not-found");
 
         var reused = sam.browser().post_("/list/items", addition(mutation, articleId(sam, "Cidre"), 2));
         assertThat(Browser.<String>read(reused, "$.item.name")).isEqualTo("Cidre");
@@ -83,6 +84,51 @@ class HouseholdIsolationIT extends ApplicationSupport {
         assertThat(revision(alex)).isEqualTo(1);
         assertThat(Browser.<List<Integer>>read(alex.browser().get_("/list"), "$.items[*].quantity"))
                 .containsExactly(100);
+    }
+
+    @Test
+    void neverReachesAStoreOfTheOtherHouseholdNorTellsThatItExists() throws Exception {
+        Person alex = founderWithHousehold("Alex");
+        Person sam = enrol(invitationOf(alex), "Sam");
+        moveToAHouseholdOfTheirOwn("Sam");
+        openAListAndAnArticleFor("Halles");
+        String market = Browser.read(alex.browser().get_("/stores"), "$[0].id");
+        String list = listId(alex);
+        add(alex, "Lait", 100);
+        String unknown = UUID.randomUUID().toString();
+
+        assertThat(Browser.<List<String>>read(sam.browser().get_("/stores"), "$[*].name"))
+                .containsExactly("Halles");
+        for (String store : List.of(market, unknown)) {
+            for (var answer : List.of(
+                    sam.browser().get_("/store?storeId=" + store),
+                    sam.browser().get_("/list?storeId=" + store),
+                    sam.browser().put_("/store/aisles?storeId=" + store, "{\"aisles\":[\"fresh\"]}"),
+                    sam.browser()
+                            .post_(
+                                    "/list/items?storeId=" + store,
+                                    addition(UUID.randomUUID(), articleId(sam, "Cidre"), 1)),
+                    sam.browser().patch_("/stores/" + store, "{\"name\":\"Pris\"}"),
+                    sam.browser().delete_("/stores/" + store),
+                    sam.browser().post_("/stores", "{\"name\":\"Pris\",\"copyFrom\":\"" + store + "\"}"))) {
+                assertThat(answer.getStatus()).isEqualTo(404);
+                assertThat(Browser.<String>read(answer, "$.code")).isEqualTo("store-not-found");
+            }
+        }
+        for (String foreign : List.of(list, unknown)) {
+            var answer = sam.browser().post_("/list/completion", completion(foreign));
+            assertThat(answer.getStatus()).isEqualTo(404);
+            assertThat(Browser.<String>read(answer, "$.code")).isEqualTo("store-not-found");
+        }
+        assertThat(sam.browser().post_("/stores", "{\"name\":\"Marché\"}").getStatus())
+                .isEqualTo(201);
+
+        assertThat(Browser.<List<String>>read(alex.browser().get_("/stores"), "$[*].name"))
+                .containsExactly("Marché");
+        assertThat(Browser.<List<String>>read(alex.browser().get_("/store"), "$.aisles"))
+                .containsExactly("bakery", "fresh");
+        assertThat(listId(alex)).isEqualTo(list);
+        assertThat(revision(alex)).isEqualTo(1);
     }
 
     private void openAListAndAnArticleFor(String storeName) {
@@ -103,7 +149,8 @@ class HouseholdIsolationIT extends ApplicationSupport {
         jdbc.sql("insert into household values (?, 'Voisins', now())")
                 .param(household)
                 .update();
-        jdbc.sql("insert into store values (?, ?, 'Halles', now())")
+        jdbc.sql("insert into store (id, household_id, name, folded_name, created_at)"
+                        + " values (?, ?, 'Halles', 'halles', now())")
                 .params(store, household)
                 .update();
         jdbc.sql("insert into store_aisle values (?, 0, 'drinks')").param(store).update();

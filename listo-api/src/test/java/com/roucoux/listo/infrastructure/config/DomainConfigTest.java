@@ -47,9 +47,10 @@ class DomainConfigTest {
                                 invitations,
                                 articles,
                                 lists,
-                                events,
                                 time.clock(),
                                 time.randomGenerator()))
+                .isNotNull();
+        assertThat(new StoreDomainConfig().storeService(members, households, lists, events, time.clock()))
                 .isNotNull();
         ShoppingListDomainConfig shopping = new ShoppingListDomainConfig();
         assertThat(shopping.catalogueService(members, articles)).isNotNull();

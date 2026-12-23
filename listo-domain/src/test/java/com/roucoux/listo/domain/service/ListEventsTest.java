@@ -26,7 +26,7 @@ class ListEventsTest {
     }
 
     private ItemChange addMilk(int quantity) {
-        return world.lists.add(alexId, UUID.randomUUID(), milk(), quantity);
+        return world.lists.add(alexId, null, UUID.randomUUID(), milk(), quantity);
     }
 
     private UUID milkOnTheList() {
@@ -48,7 +48,7 @@ class ListEventsTest {
     void announcesAnAdditionWithItsMutation() {
         UUID mutation = UUID.randomUUID();
 
-        ItemChange change = world.lists.add(alexId, mutation, milk(), 2);
+        ItemChange change = world.lists.add(alexId, null, mutation, milk(), 2);
 
         ListEvent event = onlyEvent();
         assertThat(event.type()).isEqualTo(ListEvent.Type.ITEM_ADDED);
@@ -61,10 +61,10 @@ class ListEventsTest {
     @Test
     void announcesNothingForARepeatedAddition() {
         UUID mutation = UUID.randomUUID();
-        world.lists.add(alexId, mutation, milk(), 2);
+        world.lists.add(alexId, null, mutation, milk(), 2);
         world.store.events.clear();
 
-        world.lists.add(alexId, mutation, milk(), 2);
+        world.lists.add(alexId, null, mutation, milk(), 2);
 
         assertThat(world.store.events).isEmpty();
     }
@@ -137,7 +137,7 @@ class ListEventsTest {
     @Test
     void announcesTheArchivedListOnceWithItsNextRevision() {
         milkOnTheList();
-        ShoppingList before = world.lists.list(alexId).list();
+        ShoppingList before = world.lists.list(alexId, null).list();
 
         world.lists.finish(alexId, before.id(), Set.of());
 
@@ -155,14 +155,14 @@ class ListEventsTest {
 
     @Test
     void announcesANewOrderOfTheAislesOnce() {
-        world.household.order(alexId, List.of(Aisle.DRINKS, Aisle.FRESH));
+        world.stores.order(alexId, null, List.of(Aisle.DRINKS, Aisle.FRESH));
 
         ListEvent event = onlyEvent();
         assertThat(event.type()).isEqualTo(ListEvent.Type.STORE_CHANGED);
-        assertThat(event.list()).isEqualTo(world.lists.list(alexId).list());
+        assertThat(event.list()).isEqualTo(world.lists.list(alexId, null).list());
         assertThat(event.line()).isNull();
 
-        world.household.order(alexId, List.of(Aisle.DRINKS, Aisle.FRESH));
+        world.stores.order(alexId, null, List.of(Aisle.DRINKS, Aisle.FRESH));
         assertThat(world.store.events).isEmpty();
     }
 

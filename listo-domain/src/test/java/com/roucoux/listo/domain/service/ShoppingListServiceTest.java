@@ -38,15 +38,19 @@ class ShoppingListServiceTest {
     }
 
     private ItemChange addMilk(UUID member, int quantity) {
-        return world.lists.add(member, UUID.randomUUID(), milk().id(), quantity);
+        return world.lists.add(member, null, UUID.randomUUID(), milk().id(), quantity);
     }
 
     private UUID addSoda() {
-        return world.lists.add(alex, UUID.randomUUID(), SODA, 1).line().item().id();
+        return world.lists
+                .add(alex, null, UUID.randomUUID(), SODA, 1)
+                .line()
+                .item()
+                .id();
     }
 
     private ListContent list() {
-        return world.lists.list(alex);
+        return world.lists.list(alex, null);
     }
 
     private UUID sam() {
@@ -130,9 +134,9 @@ class ShoppingListServiceTest {
     @Test
     void appliesAMutationOnce() {
         UUID mutation = UUID.randomUUID();
-        world.lists.add(alex, mutation, SODA, 2);
+        world.lists.add(alex, null, mutation, SODA, 2);
 
-        ItemChange again = world.lists.add(alex, mutation, SODA, 2);
+        ItemChange again = world.lists.add(alex, null, mutation, SODA, 2);
 
         assertThat(again.list().revision()).isEqualTo(1);
         assertThat(again.line().item().quantity()).isEqualTo(2);
@@ -142,10 +146,10 @@ class ShoppingListServiceTest {
     @Test
     void answersARepeatedMutationWithoutItemOnceItIsRemoved() {
         UUID mutation = UUID.randomUUID();
-        UUID item = world.lists.add(alex, mutation, SODA, 2).line().item().id();
+        UUID item = world.lists.add(alex, null, mutation, SODA, 2).line().item().id();
         world.lists.remove(alex, item);
 
-        ItemChange again = world.lists.add(alex, mutation, SODA, 2);
+        ItemChange again = world.lists.add(alex, null, mutation, SODA, 2);
 
         assertThat(again.line()).isNull();
         assertThat(again.list().revision()).isEqualTo(2);
@@ -154,14 +158,14 @@ class ShoppingListServiceTest {
 
     @Test
     void createsAnArticleOnceAndGivesAPackItsWord() {
-        ItemChange change = world.lists.add(alex, UUID.randomUUID(), SODA, 2);
+        ItemChange change = world.lists.add(alex, null, UUID.randomUUID(), SODA, 2);
 
         assertThat(change.line().article().name()).isEqualTo("Soda");
         assertThat(change.line().article().packWord()).isEqualTo("paquet");
         assertThat(change.line().article().uses()).isEqualTo(1);
         assertThat(change.line().article().usualQuantity()).isEqualTo(2);
-        assertThatThrownBy(() ->
-                        world.lists.add(alex, UUID.randomUUID(), new NewArticle(" LAÏT ", Aisle.FRESH, Unit.PIECE), 1))
+        assertThatThrownBy(() -> world.lists.add(
+                        alex, null, UUID.randomUUID(), new NewArticle(" LAÏT ", Aisle.FRESH, Unit.PIECE), 1))
                 .isInstanceOf(ArticleExistsException.class);
     }
 
@@ -170,7 +174,7 @@ class ShoppingListServiceTest {
         NewArticle leek = new NewArticle("Poireaux", Aisle.FRUITS_VEGETABLES, Unit.PIECE);
 
         assertThat(world.lists
-                        .add(alex, UUID.randomUUID(), leek, 3)
+                        .add(alex, null, UUID.randomUUID(), leek, 3)
                         .line()
                         .article()
                         .packWord())
@@ -179,7 +183,7 @@ class ShoppingListServiceTest {
 
     @Test
     void refusesAnUnknownArticle() {
-        assertThatThrownBy(() -> world.lists.add(alex, UUID.randomUUID(), UUID.randomUUID(), 1))
+        assertThatThrownBy(() -> world.lists.add(alex, null, UUID.randomUUID(), UUID.randomUUID(), 1))
                 .isInstanceOf(ArticleNotFoundException.class);
     }
 
@@ -254,7 +258,7 @@ class ShoppingListServiceTest {
         UUID before = list().list().id();
         later();
         UUID meanwhile = world.lists
-                .add(alex, UUID.randomUUID(), new NewArticle("Pain", Aisle.BAKERY, Unit.PIECE), 2)
+                .add(alex, null, UUID.randomUUID(), new NewArticle("Pain", Aisle.BAKERY, Unit.PIECE), 2)
                 .line()
                 .item()
                 .id();
@@ -296,10 +300,10 @@ class ShoppingListServiceTest {
     @Test
     void forgetsMutationsOlderThanThirtyDaysWhenAListIsFinished() {
         UUID old = UUID.randomUUID();
-        world.lists.add(alex, old, SODA, 1);
+        world.lists.add(alex, null, old, SODA, 1);
         world.store.clock.advance(Duration.ofDays(29));
         UUID recent = UUID.randomUUID();
-        world.lists.add(alex, recent, milk().id(), 1);
+        world.lists.add(alex, null, recent, milk().id(), 1);
         world.store.clock.advance(Duration.ofDays(2));
 
         world.lists.finish(alex, list().list().id(), Set.of());
@@ -312,19 +316,19 @@ class ShoppingListServiceTest {
         Scenario empty = new Scenario();
         UUID lonely = empty.founder("Alex").member().id();
 
-        assertThatThrownBy(() -> empty.lists.list(lonely)).isInstanceOf(HouseholdMissingException.class);
+        assertThatThrownBy(() -> empty.lists.list(lonely, null)).isInstanceOf(HouseholdMissingException.class);
         assertThatThrownBy(() -> empty.catalogue.articles(lonely)).isInstanceOf(HouseholdMissingException.class);
     }
 
     @Test
     void ordersTheAislesAndTellsTheListAboutIt() {
-        assertThat(world.household
-                        .order(alex, List.of(Aisle.DRINKS, Aisle.FRESH))
+        assertThat(world.stores
+                        .order(alex, null, List.of(Aisle.DRINKS, Aisle.FRESH))
                         .aisles())
                 .containsExactly(Aisle.DRINKS, Aisle.FRESH);
         assertThat(list().list().revision()).isEqualTo(1);
 
-        world.household.order(alex, List.of(Aisle.DRINKS, Aisle.FRESH));
+        world.stores.order(alex, null, List.of(Aisle.DRINKS, Aisle.FRESH));
 
         assertThat(list().list().revision()).isEqualTo(1);
     }

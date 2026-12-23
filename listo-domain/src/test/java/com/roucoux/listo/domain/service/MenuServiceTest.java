@@ -262,6 +262,28 @@ class MenuServiceTest {
     }
 
     @Test
+    void leavesTheEveningsAlreadyGoneAloneWhenItCopies() {
+        UUID soup = recipe("Soupe");
+        LocalDate source = MONDAY.minusWeeks(1);
+        planned(soup, source, MealSlot.NOON, 1);
+
+        world.store.clock.set("2026-12-23T22:59:00Z");
+        world.menus.copyWeek(alex, source, MONDAY);
+        assertThat(names(MONDAY)).containsExactly("2026-12-23 evening Soupe");
+
+        world.store.meals.values().removeIf(meal -> !meal.day().isBefore(MONDAY));
+        world.store.clock.set("2026-12-23T23:01:00Z");
+        world.menus.copyWeek(alex, source, MONDAY);
+        assertThat(names(MONDAY)).containsExactly("2026-12-24 evening Soupe");
+
+        planned(recipe("Riz"), SUNDAY, MealSlot.NOON, 1);
+        long events = menuEvents();
+        world.menus.copyWeek(alex, MONDAY, source);
+        assertThat(names(source)).containsExactly("2026-12-14 noon Soupe");
+        assertThat(menuEvents()).isEqualTo(events);
+    }
+
+    @Test
     void showsTheEightLastWeeksThatHadMealsBeforeTheCurrentOne() {
         UUID soup = recipe("Soupe");
         UUID rice = recipe("Riz");

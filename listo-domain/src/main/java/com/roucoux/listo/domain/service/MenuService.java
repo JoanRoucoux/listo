@@ -138,7 +138,7 @@ public class MenuService
     @Override
     public List<PastWeek> pastWeeks(UUID memberId) {
         UUID householdId = Memberships.householdOf(members, memberId);
-        Week current = Week.of(LocalDate.ofInstant(clock.instant(), zone));
+        Week current = Week.of(today());
         List<Week> weeks = meals.findPlannedDaysBefore(householdId, current.monday(), PAST_WEEKS * DAYS_A_WEEK).stream()
                 .map(Week::of)
                 .distinct()
@@ -186,6 +186,7 @@ public class MenuService
                         !there.contains(recipeId) && !planned.get(recipeId).removed())
                 .collect(Collectors.toCollection(ArrayDeque::new));
         boolean changed = false;
+        LocalDate today = today();
         for (int day = 0; day < DAYS_A_WEEK && !wanted.isEmpty(); day++) {
             Meal meal = new Meal(
                     UUID.randomUUID(),
@@ -198,7 +199,7 @@ public class MenuService
                     clock.instant(),
                     null,
                     null);
-            if (meal.fitsBeside(present)) {
+            if (!meal.day().isBefore(today) && meal.fitsBeside(present)) {
                 meals.save(meal);
                 present.add(meal);
                 wanted.removeFirst();
@@ -241,6 +242,10 @@ public class MenuService
                         found.stream().map(Meal::recipeId).distinct().toList())
                 .stream()
                 .collect(Collectors.toMap(PlannedRecipe::id, Function.identity()));
+    }
+
+    private LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), zone);
     }
 
     private void announce(Member author) {

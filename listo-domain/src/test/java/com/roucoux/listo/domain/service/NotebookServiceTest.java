@@ -31,6 +31,7 @@ class NotebookServiceTest {
     private RecipeDraft draft(String name, String source) {
         UUID article = world.catalogue.articles(alex).getFirst().id();
         return new RecipeDraft(
+                null,
                 name,
                 4,
                 null,

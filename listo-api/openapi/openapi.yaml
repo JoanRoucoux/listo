@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: "Listo API"
   description: Contract-first API of Listo, a shared grocery list for a household.
-  version: 0.9.0
+  version: 0.9.1
 tags:
   - name: Session
     description: Who is signed in on this device
@@ -2043,6 +2043,12 @@ components:
       type: object
       required: [name, servings, labels, ingredients, steps]
       properties:
+        mutationId:
+          type: string
+          format: uuid
+          description: >-
+            For `POST /recipes`: sent again with the same value, it answers the recipe already created and creates
+            nothing. `PUT` ignores it.
         name:
           type: string
           minLength: 1

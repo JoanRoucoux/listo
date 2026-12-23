@@ -25,6 +25,7 @@ public class RecipeRestMapper {
 
     public RecipeDraft toDraft(com.roucoux.listo.generated.model.RecipeDraft draft) {
         return new RecipeDraft(
+                draft.getMutationId(),
                 draft.getName(),
                 draft.getServings(),
                 draft.getMinutes(),

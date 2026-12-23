@@ -80,6 +80,7 @@ final class InMemory
     final List<ListEvent> events = new ArrayList<>();
     final Map<UUID, Recipe> recipes = new LinkedHashMap<>();
     final Map<UUID, Instant> removedRecipes = new LinkedHashMap<>();
+    final Map<List<UUID>, UUID> createdRecipes = new LinkedHashMap<>();
     final Map<List<UUID>, Cooking> cookings = new LinkedHashMap<>();
     final Map<List<UUID>, ListRecipe> listRecipes = new LinkedHashMap<>();
     final Map<List<UUID>, Share> shares = new LinkedHashMap<>();
@@ -445,6 +446,16 @@ final class InMemory
     @Override
     public void save(Recipe recipe) {
         recipes.put(recipe.id(), recipe);
+    }
+
+    @Override
+    public Optional<UUID> findCreatedBy(UUID householdId, UUID mutationId) {
+        return Optional.ofNullable(createdRecipes.get(List.of(householdId, mutationId)));
+    }
+
+    @Override
+    public void markCreatedBy(UUID recipeId, UUID mutationId) {
+        createdRecipes.put(List.of(recipes.get(recipeId).householdId(), mutationId), recipeId);
     }
 
     @Override

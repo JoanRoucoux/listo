@@ -54,6 +54,7 @@ class ListAdditionServiceTest {
                 .create(
                         alex,
                         new RecipeDraft(
+                                null,
                                 name,
                                 4,
                                 null,

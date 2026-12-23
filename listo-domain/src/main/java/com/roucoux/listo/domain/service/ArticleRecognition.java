@@ -47,12 +47,22 @@ final class ArticleRecognition {
 
     Optional<Aisle> aisle(String name) {
         List<String> words = words(name);
+        Optional<CookingAisles.Match> usual = CookingAisles.match(name);
         List<Aisle> aisles = known.stream()
                 .filter(candidate -> mentions(words, candidate.words()))
+                .filter(candidate -> usual.stream().allMatch(match -> names(words, candidate.words(), match)))
                 .map(candidate -> candidate.article().aisle())
                 .distinct()
                 .toList();
-        return aisles.size() == 1 ? Optional.of(aisles.getFirst()) : Optional.empty();
+        return aisles.size() == 1 ? Optional.of(aisles.getFirst()) : usual.map(CookingAisles.Match::aisle);
+    }
+
+    static boolean complements(String word) {
+        return COMPLEMENTS.contains(word);
+    }
+
+    private static boolean names(List<String> line, List<String> article, CookingAisles.Match match) {
+        return article.size() >= match.length() && Collections.indexOfSubList(line, article) < match.end();
     }
 
     private static boolean starts(List<String> line, List<String> article) {
@@ -68,11 +78,11 @@ final class ArticleRecognition {
         return start >= 0 && (next == line.size() || !DOUGHS.contains(line.get(next)));
     }
 
-    private static List<String> written(String name) {
+    static List<String> written(String name) {
         return List.of(ArticleName.fold(name).split("[ ']+"));
     }
 
-    private static List<String> words(String name) {
+    static List<String> words(String name) {
         return written(name).stream().map(ArticleRecognition::singular).toList();
     }
 

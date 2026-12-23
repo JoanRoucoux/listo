@@ -4,11 +4,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "article", uniqueConstraints = @UniqueConstraint(columnNames = {"household_id", "folded_name"}))
+@Table(name = "article")
 public class ArticleEntity {
 
     @Id
@@ -37,6 +37,9 @@ public class ArticleEntity {
 
     @Column(nullable = false)
     private int uses;
+
+    @Column(insertable = false, updatable = false)
+    private Instant removedAt;
 
     protected ArticleEntity() {}
 

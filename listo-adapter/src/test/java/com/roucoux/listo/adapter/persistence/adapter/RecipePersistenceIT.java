@@ -159,6 +159,22 @@ class RecipePersistenceIT {
     }
 
     @Test
+    void tellsWhetherALivingRecipeOfTheHouseholdUsesAnArticle() {
+        UUID home = store().householdId();
+        Member alex = member(home);
+        Article cider = article(home, "Cidre");
+        Article juice = article(home, "Jus");
+        Recipe recipe = recipe(home, alex.id(), "Tarte", cider.id());
+        recipes.save(recipe);
+
+        assertThat(recipes.usesArticle(home, cider.id())).isTrue();
+        assertThat(recipes.usesArticle(home, juice.id())).isFalse();
+        assertThat(recipes.usesArticle(store().householdId(), cider.id())).isFalse();
+        recipes.removeRecipe(recipe.id(), NOW);
+        assertThat(recipes.usesArticle(home, cider.id())).isFalse();
+    }
+
+    @Test
     void tiesItemsToTheRecipesThatBroughtThem() {
         Store store = store();
         UUID home = store.householdId();

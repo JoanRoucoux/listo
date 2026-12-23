@@ -30,6 +30,7 @@ import com.roucoux.listo.domain.port.in.CreateRecipeUseCase;
 import com.roucoux.listo.domain.port.in.CreateStoreUseCase;
 import com.roucoux.listo.domain.port.in.DeletePasskeyUseCase;
 import com.roucoux.listo.domain.port.in.DescribeSessionUseCase;
+import com.roucoux.listo.domain.port.in.EditArticleUseCase;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.FinishListUseCase;
 import com.roucoux.listo.domain.port.in.GetListUseCase;
@@ -50,6 +51,7 @@ import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
 import com.roucoux.listo.domain.port.in.PlanMealUseCase;
 import com.roucoux.listo.domain.port.in.PreviewEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.RegisterPasskeyUseCase;
+import com.roucoux.listo.domain.port.in.RemoveArticleUseCase;
 import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
 import com.roucoux.listo.domain.port.in.RemoveMealUseCase;
 import com.roucoux.listo.domain.port.in.RemoveRecipeUseCase;
@@ -70,6 +72,7 @@ import com.roucoux.listo.infrastructure.auth.SessionWatch;
 import com.roucoux.listo.infrastructure.config.SecurityConfig;
 import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
+import com.roucoux.listo.infrastructure.transaction.CatalogueTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HistoryTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
@@ -117,6 +120,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     MenuTransaction.class,
     MenuRestMapper.class,
     HistoryTransaction.class,
+    CatalogueTransaction.class,
     HistoryRestMapper.class,
     NotebookTransaction.class,
     NotebookRestMapper.class,
@@ -210,6 +214,12 @@ abstract class ControllerSupport {
 
     @MockitoBean
     ListArticlesUseCase articles;
+
+    @MockitoBean
+    EditArticleUseCase editingArticles;
+
+    @MockitoBean
+    RemoveArticleUseCase removingArticles;
 
     @MockitoBean
     OrderAislesUseCase ordering;

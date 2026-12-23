@@ -87,7 +87,7 @@ public class HistoryService implements ListPastListsUseCase, GetRecapUseCase, Li
         List<UUID> often = times.keySet().stream()
                 .filter(articleId -> times.get(articleId) >= TIMES_TAKEN)
                 .toList();
-        return articles.findArticlesById(householdId, often).stream()
+        return articles.findKeptArticlesById(householdId, often).stream()
                 .sorted(Comparator.<Article>comparingLong(article -> times.get(article.id()))
                         .thenComparingInt(Article::uses)
                         .reversed()

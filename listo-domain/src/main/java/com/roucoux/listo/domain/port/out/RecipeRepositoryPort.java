@@ -19,6 +19,8 @@ public interface RecipeRepositoryPort {
 
     List<PlannedRecipe> findPlanned(UUID householdId, Collection<UUID> recipeIds);
 
+    boolean usesArticle(UUID householdId, UUID articleId);
+
     int countRecipes(UUID householdId);
 
     void save(Recipe recipe);

@@ -18,8 +18,15 @@ import org.springframework.context.annotation.Configuration;
 class ShoppingListDomainConfig {
 
     @Bean
-    CatalogueService catalogueService(MemberRepositoryPort members, ArticleRepositoryPort articles) {
-        return new CatalogueService(members, articles);
+    CatalogueService catalogueService(
+            MemberRepositoryPort members,
+            HouseholdRepositoryPort households,
+            ArticleRepositoryPort articles,
+            ShoppingListRepositoryPort lists,
+            RecipeRepositoryPort recipes,
+            ListEventPort events,
+            Clock clock) {
+        return new CatalogueService(members, households, articles, lists, recipes, events, clock);
     }
 
     @Bean
@@ -29,9 +36,10 @@ class ShoppingListDomainConfig {
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
             ListRecipeRepositoryPort listRecipes,
+            RecipeRepositoryPort recipes,
             ListEventPort events,
             Clock clock) {
-        return new ShoppingListService(members, households, articles, lists, listRecipes, events, clock);
+        return new ShoppingListService(members, households, articles, lists, listRecipes, recipes, events, clock);
     }
 
     @Bean

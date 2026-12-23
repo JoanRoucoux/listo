@@ -1,6 +1,7 @@
 package com.roucoux.listo.adapter.persistence.repository;
 
 import com.roucoux.listo.adapter.persistence.entity.ArticleEntity;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,15 +13,28 @@ import org.springframework.data.repository.query.Param;
 
 public interface ArticleJpaRepository extends JpaRepository<ArticleEntity, UUID> {
 
-    List<ArticleEntity> findByHouseholdIdOrderByUsesDescFoldedNameAsc(UUID householdId);
+    List<ArticleEntity> findByHouseholdIdAndRemovedAtIsNullOrderByUsesDescFoldedNameAsc(UUID householdId);
 
     List<ArticleEntity> findByHouseholdIdAndIdIn(UUID householdId, Collection<UUID> ids);
 
     Optional<ArticleEntity> findByHouseholdIdAndId(UUID householdId, UUID id);
 
-    Optional<ArticleEntity> findByHouseholdIdAndFoldedName(UUID householdId, String foldedName);
+    List<ArticleEntity> findByHouseholdIdAndIdInAndRemovedAtIsNull(UUID householdId, Collection<UUID> ids);
 
-    boolean existsByHouseholdIdAndFoldedName(UUID householdId, String foldedName);
+    Optional<ArticleEntity> findByHouseholdIdAndFoldedNameAndRemovedAtIsNull(UUID householdId, String foldedName);
+
+    boolean existsByHouseholdIdAndFoldedNameAndRemovedAtIsNull(UUID householdId, String foldedName);
+
+    Optional<ArticleEntity> findFirstByHouseholdIdAndFoldedNameAndUnitAndRemovedAtNotNullOrderByRemovedAtDesc(
+            UUID householdId, String foldedName, String unit);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update ArticleEntity a set a.removedAt = :removedAt where a.id = :id")
+    void markRemoved(@Param("id") UUID id, @Param("removedAt") Instant removedAt);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update ArticleEntity a set a.removedAt = null where a.id = :id")
+    void markKept(@Param("id") UUID id);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """

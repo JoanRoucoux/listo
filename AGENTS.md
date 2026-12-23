@@ -71,6 +71,15 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - A finished list keeps the taken and forgotten items; the others move to the new list with their identifier. What is known of them only then is stored when finishing: `shopping_list.carried`, `carried_again` (those of the carried that had gone on before) and `complete_recipes` (recipes, removed ones included, whose every item left on the list was taken), and `list_item.carried`, the times a need went on, back to 0 when a taken item is added again. Lists finished before changeset 008 have the three list columns null, shown as 0. A new fact about the moved items needs its own column: it cannot be read back later.
 - **The starting catalogue is the `starter_article` table**, filled by changeset 004 and copied into `article` when a household is created. Its `folded_name` is written by hand in the SQL and must equal `ArticleName.fold(name)` (`ListSchemaIT` checks it); the web app folds the same way. A new starter article needs a new changeset, which also decides whether existing households get it.
 
+## Catalogue
+
+- **Removing an article only sets `removed_at`**: lists, recipes and history still point at it. `findArticles` (suggestions, import recognition), `findKeptArticlesById` (usual articles) and the two lookups by name leave removed articles out; `findArticle` and `findArticlesById` return them, so that what already uses one stays writable. None of that brings it back.
+- Creating an article under the folded name of a removed one brings that one back when the unit is the same (`CatalogueChanges.bringBack`), else makes a new one: names are unique among the articles not removed only.
+- `removed_at` is never written by `save` (`updatable = false`): only `removeArticle` and `restoreArticle` change it, so that counting a use of a removed article does not bring it back.
+- The unit of an article never changes: quantities on lists, recipes and history are written in it.
+- Past lists read the live article: a corrected name or aisle shows on them too.
+- A rollback to an API without removal shows removed articles again, and a name held by both a removed article and a new one makes its lookup by name fail.
+
 ## Menu
 
 - Weeks go from Monday to Sunday and days are those of `Europe/Paris`: the `ZoneId` bean of `TimeConfig`, injected beside the `Clock`, never the zone of the server. Dates before 2000 or after 2999 are refused.
@@ -108,7 +117,7 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 
 ## Live updates
 
-- `recipes-changed` and `menu-changed` carry no store, list or revision; `list-changed` carries no item: the client reads again.
+- `recipes-changed`, `menu-changed` and `catalogue-changed` carry no store, list or revision; `list-changed` carries no item: the client reads again.
 - Every write that changes something publishes a `ListEvent` through `ListEventPort` inside its transaction; `ListEventRelay` maps it once after the commit (`@TransactionalEventListener`, so a rollback says nothing) and `ListStreams` offers it to the household's streams. A write that changes nothing publishes nothing. Events may arrive out of order: the revision rule of the client absorbs it, do not add ordering on the server.
 - `GET /list/events` is written by hand (`ListEventsController`): the generators do not cover `text/event-stream`, so it is not a path of the contract, only its `ListEvent` schema is.
 - A writer never waits for a phone: each stream has a queue of 64 drained by its own virtual thread, and a full queue closes it. A member holds at most 10 streams.
@@ -172,4 +181,5 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - **Spring Session inserts attributes without upsert** unless `PostgreSqlJdbcIndexedSessionRepositoryCustomizer` is declared: parallel requests of one session then answer 500.
 - **`csrf()` of Spring Security's test support replaces the CSRF token repository of the cached context for good**: an anonymous request then opens a session. A class that uses it with a bare `@WebMvcTest` carries `@DirtiesContext`, or `SecurityConfigTest` fails whenever it runs after it, which depends on the machine.
 - **Hibernate flushes inserts before updates**: the next list cannot be inserted while the finished one still counts as active (`shopping_list_active_key`), so `ShoppingListPersistenceAdapter` saves a list with `saveAndFlush`. The same goes for the aisles and their unique position: delete, flush, insert.
-- The partial unique indexes on the active list and on the folded store name exist only in the Liquibase changelog: the adapter tests, whose schema comes from the JPA mapping, do not have them.
+- The partial unique indexes on the active list and on the folded store and article names exist only in the Liquibase changelog: the adapter tests, whose schema comes from the JPA mapping, do not have them.
+- Each full-boot test class with its own mocks or properties keeps one more context and its connection pool cached, and the shared PostgreSQL refuses connections past 100: such a class may need `@DirtiesContext`.

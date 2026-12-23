@@ -11,6 +11,8 @@ public record ListEvent(
         ITEM_CHANGED("item-changed"),
         ITEM_REMOVED("item-removed"),
         LIST_FINISHED("list-finished"),
+        LIST_CHANGED("list-changed"),
+        RECIPES_CHANGED("recipes-changed"),
         STORE_CHANGED("store-changed");
 
         private final String code;

@@ -22,7 +22,6 @@ public class AppliedMutationEntity {
     @Id
     private UUID mutationId;
 
-    @Column(nullable = false)
     private UUID articleId;
 
     @Column(nullable = false)

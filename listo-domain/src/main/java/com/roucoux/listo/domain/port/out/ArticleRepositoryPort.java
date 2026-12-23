@@ -14,6 +14,8 @@ public interface ArticleRepositoryPort {
 
     Optional<Article> findArticle(UUID householdId, UUID id);
 
+    Optional<Article> findArticleNamed(UUID householdId, String name);
+
     boolean hasArticleNamed(UUID householdId, String name);
 
     void save(Article article);

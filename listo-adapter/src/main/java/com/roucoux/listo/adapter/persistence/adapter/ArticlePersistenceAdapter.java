@@ -42,6 +42,12 @@ class ArticlePersistenceAdapter implements ArticleRepositoryPort {
     }
 
     @Override
+    public Optional<Article> findArticleNamed(UUID householdId, String name) {
+        return articles.findByHouseholdIdAndFoldedName(householdId, ArticleName.fold(name))
+                .map(ArticlePersistenceAdapter::toArticle);
+    }
+
+    @Override
     public boolean hasArticleNamed(UUID householdId, String name) {
         return articles.existsByHouseholdIdAndFoldedName(householdId, ArticleName.fold(name));
     }

@@ -12,6 +12,7 @@ import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListLine;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.Share;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Store;
 import com.roucoux.listo.domain.port.in.AddItemUseCase;
@@ -23,14 +24,15 @@ import com.roucoux.listo.domain.port.in.TakeItemUseCase;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,6 +55,8 @@ public class ShoppingListService
     private final HouseholdRepositoryPort households;
     private final ArticleRepositoryPort articles;
     private final ShoppingListRepositoryPort lists;
+    private final ListRecipeRepositoryPort listRecipes;
+    private final ListViews views;
     private final ListEventPort events;
     private final Clock clock;
 
@@ -61,12 +65,15 @@ public class ShoppingListService
             HouseholdRepositoryPort households,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListRecipeRepositoryPort listRecipes,
             ListEventPort events,
             Clock clock) {
         this.members = members;
         this.households = households;
         this.articles = articles;
         this.lists = lists;
+        this.listRecipes = listRecipes;
+        this.views = new ListViews(members, articles, lists, listRecipes);
         this.events = events;
         this.clock = clock;
     }
@@ -75,7 +82,7 @@ public class ShoppingListService
     public ListContent list(UUID memberId, UUID storeId) {
         UUID householdId = Memberships.householdOf(members, memberId);
         Store store = Stores.target(households, householdId, storeId);
-        return content(householdId, lists.findActive(store.id()));
+        return views.content(householdId, lists.findActive(store.id()));
     }
 
     @Override
@@ -120,6 +127,7 @@ public class ShoppingListService
         if (found.isEmpty()) {
             return new ItemChange(active.list(), null);
         }
+        listRecipes.deleteShares(itemId);
         lists.deleteItem(itemId);
         active.items().remove(found.get());
         ShoppingList list = changed(active);
@@ -136,19 +144,21 @@ public class ShoppingListService
         Active active = active(author, store.id());
         ShoppingList list = active.list();
         if (!list.id().equals(listId)) {
-            return content(active.householdId(), list);
+            return views.content(active.householdId(), list);
         }
         Instant now = clock.instant();
         ShoppingList archived = list.finished(now);
         lists.save(archived);
         ShoppingList next = ShoppingList.open(list.storeId(), now);
         lists.save(next);
-        active.items().stream()
+        List<ListItem> carried = active.items().stream()
                 .filter(item -> !item.isTaken() && !forgottenItemIds.contains(item.id()))
-                .forEach(item -> lists.save(item.movedTo(next.id())));
+                .toList();
+        carryRecipes(list.id(), next.id(), carried);
+        carried.forEach(item -> lists.save(item.movedTo(next.id())));
         lists.deleteMutationsBefore(active.householdId(), now.minus(MUTATIONS_KEPT));
         announce(ListEvent.Type.LIST_FINISHED, active, archived, null, null, null);
-        return content(active.householdId(), next);
+        return views.content(active.householdId(), next);
     }
 
     private ItemChange add(UUID memberId, UUID storeId, UUID mutationId, Function<UUID, Article> wanted, int quantity) {
@@ -160,6 +170,9 @@ public class ShoppingListService
         if (applied.isPresent()) {
             return current(active, applied.get());
         }
+        if (lists.hasMutation(householdId, mutationId)) {
+            return new ItemChange(active.list(), null);
+        }
         Article article = wanted.apply(householdId).used(quantity);
         articles.save(article);
         Instant now = clock.instant();
@@ -168,13 +181,16 @@ public class ShoppingListService
                 .orElseGet(() -> ListItem.create(active.list().id(), article.id(), quantity, memberId, now));
         lists.saveMutation(householdId, mutationId, article.id(), now);
         if (existing.equals(Optional.of(item))) {
-            return new ItemChange(active.list(), line(householdId, item, article));
+            return new ItemChange(active.list(), views.line(householdId, item, article));
         }
         lists.save(item);
+        if (existing.map(ListItem::isTaken).orElse(false)) {
+            listRecipes.deleteShares(item.id());
+        }
         existing.ifPresent(active.items()::remove);
         active.items().add(item);
         ShoppingList list = changed(active);
-        ListLine line = line(householdId, item, article);
+        ListLine line = views.line(householdId, item, article);
         announce(ListEvent.Type.ITEM_ADDED, active, list, line, null, mutationId);
         return new ItemChange(list, line);
     }
@@ -192,20 +208,62 @@ public class ShoppingListService
         ListItem updated = change.apply(item);
         if (updated.equals(item)) {
             return new ItemChange(
-                    active.list(), line(active.householdId(), item, articleOf(active.householdId(), item)));
+                    active.list(), views.line(active.householdId(), item, articleOf(active.householdId(), item)));
         }
         lists.save(updated);
+        if (updated.quantity() < item.quantity()) {
+            lowerShares(active.list().id(), updated);
+        }
         active.items().remove(item);
         active.items().add(updated);
         ShoppingList list = changed(active);
-        ListLine line = line(active.householdId(), updated, articleOf(active.householdId(), updated));
+        ListLine line = views.line(active.householdId(), updated, articleOf(active.householdId(), updated));
         announce(type, active, list, line, null, null);
         return new ItemChange(list, line);
     }
 
+    private void lowerShares(UUID listId, ListItem item) {
+        List<Share> shares = listRecipes.findShares(listId).stream()
+                .filter(share -> share.itemId().equals(item.id()))
+                .sorted(Comparator.comparing(Share::recipeId))
+                .toList();
+        long brought = shares.stream().mapToLong(Share::quantity).sum();
+        if (brought <= item.quantity()) {
+            return;
+        }
+        long left = item.quantity()
+                - shares.stream()
+                        .mapToLong(share -> (long) share.quantity() * item.quantity() / brought)
+                        .sum();
+        List<Share> byRemainder = shares.stream()
+                .sorted(Comparator.comparingLong((Share share) -> (long) share.quantity() * item.quantity() % brought)
+                        .reversed())
+                .toList();
+        for (int index = 0; index < byRemainder.size(); index++) {
+            Share share = byRemainder.get(index);
+            int lowered = (int) ((long) share.quantity() * item.quantity() / brought) + (index < left ? 1 : 0);
+            if (lowered == 0) {
+                listRecipes.deleteShare(item.id(), share.recipeId());
+            } else {
+                listRecipes.saveShare(new Share(item.id(), share.recipeId(), lowered));
+            }
+        }
+    }
+
+    private void carryRecipes(UUID finishedId, UUID nextId, List<ListItem> carried) {
+        Set<UUID> moved = carried.stream().map(ListItem::id).collect(Collectors.toSet());
+        Set<UUID> brought = listRecipes.findShares(finishedId).stream()
+                .filter(share -> moved.contains(share.itemId()))
+                .map(Share::recipeId)
+                .collect(Collectors.toSet());
+        listRecipes.findListRecipes(finishedId).stream()
+                .filter(recipe -> brought.contains(recipe.recipeId()))
+                .forEach(recipe -> listRecipes.saveListRecipe(nextId, recipe));
+    }
+
     private ItemChange current(Active active, UUID articleId) {
         ListLine line = active.item(item -> item.articleId().equals(articleId))
-                .map(item -> line(active.householdId(), item, articleOf(active.householdId(), item)))
+                .map(item -> views.line(active.householdId(), item, articleOf(active.householdId(), item)))
                 .orElse(null);
         return new ItemChange(active.list(), line);
     }
@@ -242,32 +300,6 @@ public class ShoppingListService
 
     private Article articleOf(UUID householdId, ListItem item) {
         return articles.findArticle(householdId, item.articleId()).orElseThrow();
-    }
-
-    private ListLine line(UUID householdId, ListItem item, Article article) {
-        Map<UUID, Member> people = membersOf(householdId);
-        return new ListLine(item, article, people.get(item.addedBy()), people.get(item.takenBy()));
-    }
-
-    private ListContent content(UUID householdId, ShoppingList list) {
-        List<ListItem> items = lists.findItems(list.id());
-        Map<UUID, Article> known =
-                articles
-                        .findArticlesById(
-                                householdId,
-                                items.stream().map(ListItem::articleId).toList())
-                        .stream()
-                        .collect(Collectors.toMap(Article::id, Function.identity()));
-        Map<UUID, Member> people = membersOf(householdId);
-        List<ListLine> lines = items.stream()
-                .map(item -> new ListLine(
-                        item, known.get(item.articleId()), people.get(item.addedBy()), people.get(item.takenBy())))
-                .toList();
-        return new ListContent(list, !lists.hasFinished(householdId), lines);
-    }
-
-    private Map<UUID, Member> membersOf(UUID householdId) {
-        return members.findByHousehold(householdId).stream().collect(Collectors.toMap(Member::id, Function.identity()));
     }
 
     private record Active(Member author, ShoppingList list, List<ListItem> items) {

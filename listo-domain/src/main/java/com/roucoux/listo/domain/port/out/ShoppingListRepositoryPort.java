@@ -31,6 +31,8 @@ public interface ShoppingListRepositoryPort {
 
     Optional<UUID> findMutatedArticle(UUID householdId, UUID mutationId);
 
+    boolean hasMutation(UUID householdId, UUID mutationId);
+
     void saveMutation(UUID householdId, UUID mutationId, UUID articleId, Instant appliedAt);
 
     void deleteMutationsBefore(UUID householdId, Instant limit);

@@ -18,7 +18,10 @@ final class Scenario {
     final HouseholdService household = new HouseholdService(store, store, store, store, store, store.clock, random);
     final StoreService stores = new StoreService(store, store, store, store, store.clock);
     final CatalogueService catalogue = new CatalogueService(store, store);
-    final ShoppingListService lists = new ShoppingListService(store, store, store, store, store, store.clock);
+    final ShoppingListService lists = new ShoppingListService(store, store, store, store, store, store, store.clock);
+    final ListAdditionService additions =
+            new ListAdditionService(store, store, store, store, store, store, store, store.clock);
+    final RecipeService recipes = new RecipeService(store, store, store, store, store, store, store, store.clock);
     final PasskeyService passkeys = new PasskeyService(store, store);
     final SessionService sessions = new SessionService(store, store, store, store);
     final RegistrationService registrations = new RegistrationService(store, store);

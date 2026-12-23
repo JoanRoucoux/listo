@@ -8,16 +8,20 @@ import com.roucoux.listo.application.mapper.AccountRestMapper;
 import com.roucoux.listo.application.mapper.CatalogueRestMapper;
 import com.roucoux.listo.application.mapper.EnrolmentRestMapper;
 import com.roucoux.listo.application.mapper.HouseholdRestMapper;
+import com.roucoux.listo.application.mapper.RecipeRestMapper;
 import com.roucoux.listo.application.mapper.SessionRestMapper;
 import com.roucoux.listo.application.mapper.ShoppingListRestMapper;
 import com.roucoux.listo.application.mapper.StoreRestMapper;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.RecoveryEntry;
 import com.roucoux.listo.domain.port.in.AddItemUseCase;
+import com.roucoux.listo.domain.port.in.AddToListUseCase;
 import com.roucoux.listo.domain.port.in.ChangeItemUseCase;
 import com.roucoux.listo.domain.port.in.CompleteEnrolmentUseCase;
+import com.roucoux.listo.domain.port.in.CookRecipeUseCase;
 import com.roucoux.listo.domain.port.in.CreateHouseholdUseCase;
 import com.roucoux.listo.domain.port.in.CreateInvitationUseCase;
+import com.roucoux.listo.domain.port.in.CreateRecipeUseCase;
 import com.roucoux.listo.domain.port.in.CreateStoreUseCase;
 import com.roucoux.listo.domain.port.in.DeletePasskeyUseCase;
 import com.roucoux.listo.domain.port.in.DescribeSessionUseCase;
@@ -25,22 +29,28 @@ import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.FinishListUseCase;
 import com.roucoux.listo.domain.port.in.GetListUseCase;
 import com.roucoux.listo.domain.port.in.GetStoreUseCase;
+import com.roucoux.listo.domain.port.in.ImportRecipeUseCase;
 import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.domain.port.in.ListMembersUseCase;
 import com.roucoux.listo.domain.port.in.ListPasskeysUseCase;
+import com.roucoux.listo.domain.port.in.ListRecipesUseCase;
 import com.roucoux.listo.domain.port.in.ListStoresUseCase;
 import com.roucoux.listo.domain.port.in.OrderAislesUseCase;
 import com.roucoux.listo.domain.port.in.PreviewEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.RegisterPasskeyUseCase;
 import com.roucoux.listo.domain.port.in.RemoveItemUseCase;
+import com.roucoux.listo.domain.port.in.RemoveRecipeUseCase;
 import com.roucoux.listo.domain.port.in.RemoveStoreUseCase;
 import com.roucoux.listo.domain.port.in.RenameStoreUseCase;
 import com.roucoux.listo.domain.port.in.ReplaceRecoveryCodeUseCase;
 import com.roucoux.listo.domain.port.in.StartEnrolmentUseCase;
 import com.roucoux.listo.domain.port.in.StartRecoveryUseCase;
 import com.roucoux.listo.domain.port.in.TakeItemUseCase;
+import com.roucoux.listo.domain.port.in.UpdateRecipeUseCase;
+import com.roucoux.listo.domain.port.in.WithdrawRecipeUseCase;
 import com.roucoux.listo.infrastructure.auth.Authorities;
 import com.roucoux.listo.infrastructure.auth.EnrollingAuthentication;
+import com.roucoux.listo.infrastructure.auth.ImportThrottle;
 import com.roucoux.listo.infrastructure.auth.PasskeyAuthentication;
 import com.roucoux.listo.infrastructure.auth.SessionAccess;
 import com.roucoux.listo.infrastructure.auth.SessionWatch;
@@ -49,6 +59,7 @@ import com.roucoux.listo.infrastructure.live.ListStreams;
 import com.roucoux.listo.infrastructure.transaction.AccountTransaction;
 import com.roucoux.listo.infrastructure.transaction.EnrolmentTransaction;
 import com.roucoux.listo.infrastructure.transaction.HouseholdTransaction;
+import com.roucoux.listo.infrastructure.transaction.RecipeTransaction;
 import com.roucoux.listo.infrastructure.transaction.ShoppingListTransaction;
 import com.roucoux.listo.infrastructure.transaction.StoreTransaction;
 import java.time.Clock;
@@ -84,7 +95,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     AccountTransaction.class,
     HouseholdTransaction.class,
     ShoppingListTransaction.class,
-    StoreTransaction.class
+    StoreTransaction.class,
+    RecipeTransaction.class,
+    RecipeRestMapper.class,
+    ImportThrottle.class
 })
 abstract class ControllerSupport {
 
@@ -180,6 +194,30 @@ abstract class ControllerSupport {
 
     @MockitoBean
     RegisterPasskeyUseCase registrations;
+
+    @MockitoBean
+    AddToListUseCase addingSeveral;
+
+    @MockitoBean
+    WithdrawRecipeUseCase withdrawing;
+
+    @MockitoBean
+    ListRecipesUseCase readingRecipes;
+
+    @MockitoBean
+    CreateRecipeUseCase creatingRecipes;
+
+    @MockitoBean
+    UpdateRecipeUseCase updatingRecipes;
+
+    @MockitoBean
+    RemoveRecipeUseCase removingRecipes;
+
+    @MockitoBean
+    CookRecipeUseCase cooking;
+
+    @MockitoBean
+    ImportRecipeUseCase importing;
 
     @MockitoBean
     SessionAccess access;

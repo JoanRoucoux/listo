@@ -3,6 +3,7 @@ package com.roucoux.listo.application.mapper;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ItemChange;
+import com.roucoux.listo.domain.model.ListAddition;
 import com.roucoux.listo.domain.model.ListContent;
 import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
@@ -29,6 +30,18 @@ public class ShoppingListRestMapper {
                 Unit.ofCode(article.getUnit().getValue()));
     }
 
+    public ListAddition toAddition(com.roucoux.listo.generated.model.ListAddition addition) {
+        return new ListAddition(
+                addition.getMutationId(),
+                addition.getRecipes().stream()
+                        .map(recipe -> new ListAddition.Servings(recipe.getRecipeId(), recipe.getServings()))
+                        .toList(),
+                addition.getLines().stream()
+                        .map(line -> new ListAddition.Line(line.getArticleId(), line.getQuantity(), line.getRecipeId()))
+                        .toList(),
+                addition.getSkipped());
+    }
+
     public ShoppingList toList(ListContent content) {
         var dto = new ShoppingList(
                 content.list().id(),
@@ -36,6 +49,10 @@ public class ShoppingListRestMapper {
                 content.first(),
                 content.lines().stream().map(this::toItem).toList());
         dto.setStartedAt(toDateTime(content.list().startedAt()));
+        dto.setRecipes(content.recipes().stream()
+                .map(recipe -> new com.roucoux.listo.generated.model.ListRecipe(
+                        recipe.recipeId(), recipe.name(), recipe.servings()))
+                .toList());
         return dto;
     }
 
@@ -52,11 +69,13 @@ public class ShoppingListRestMapper {
         var dto = new com.roucoux.listo.generated.model.ListEvent(
                 com.roucoux.listo.generated.model.ListEvent.TypeEnum.fromValue(
                         event.type().code()),
-                event.list().storeId(),
-                event.list().id(),
-                event.list().revision(),
                 toAuthor(event.author()));
-        dto.setStartedAt(toDateTime(event.list().startedAt()));
+        if (event.list() != null) {
+            dto.setStoreId(event.list().storeId());
+            dto.setListId(event.list().id());
+            dto.setRevision(event.list().revision());
+            dto.setStartedAt(toDateTime(event.list().startedAt()));
+        }
         if (event.line() != null) {
             dto.setItem(toItem(event.line()));
         }
@@ -79,6 +98,7 @@ public class ShoppingListRestMapper {
                 toAuthor(line.addedBy()),
                 toDateTime(item.addedAt()));
         dto.setPackWord(article.packWord());
+        dto.setRecipeIds(line.recipeIds());
         if (item.isTaken()) {
             dto.setTakenBy(toAuthor(line.takenBy()));
             dto.setTakenAt(toDateTime(item.takenAt()));

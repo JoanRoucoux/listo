@@ -18,6 +18,8 @@ public interface ArticleJpaRepository extends JpaRepository<ArticleEntity, UUID>
 
     Optional<ArticleEntity> findByHouseholdIdAndId(UUID householdId, UUID id);
 
+    Optional<ArticleEntity> findByHouseholdIdAndFoldedName(UUID householdId, String foldedName);
+
     boolean existsByHouseholdIdAndFoldedName(UUID householdId, String foldedName);
 
     @Modifying(flushAutomatically = true)

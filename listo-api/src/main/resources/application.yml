@@ -32,6 +32,8 @@ spring:
       cleanup-cron: "0 0 * * * *"
   jackson:
     default-property-inclusion: non_null
+    deserialization:
+      accept-float-as-int: false
 
 app:
   founder-token: ${LISTO_FOUNDER_TOKEN}

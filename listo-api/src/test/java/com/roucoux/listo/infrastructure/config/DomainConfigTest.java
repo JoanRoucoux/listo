@@ -8,8 +8,11 @@ import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.InvitationRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.PasskeyRepositoryPort;
+import com.roucoux.listo.domain.port.out.RecipePagePort;
+import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.security.SecureRandom;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,9 @@ class DomainConfigTest {
     private final ArticleRepositoryPort articles = mock();
     private final ShoppingListRepositoryPort lists = mock();
     private final ListEventPort events = mock();
+    private final ListRecipeRepositoryPort listRecipes = mock();
+    private final RecipeRepositoryPort recipes = mock();
+    private final RecipePagePort pages = mock();
 
     @Test
     void wiresTheDomainServices() {
@@ -54,8 +60,17 @@ class DomainConfigTest {
                 .isNotNull();
         ShoppingListDomainConfig shopping = new ShoppingListDomainConfig();
         assertThat(shopping.catalogueService(members, articles)).isNotNull();
-        assertThat(shopping.shoppingListService(members, households, articles, lists, events, time.clock()))
+        assertThat(shopping.shoppingListService(
+                        members, households, articles, lists, listRecipes, events, time.clock()))
                 .isNotNull();
+        assertThat(shopping.listAdditionService(
+                        members, households, articles, lists, listRecipes, recipes, events, time.clock()))
+                .isNotNull();
+        RecipeDomainConfig cooking = new RecipeDomainConfig();
+        assertThat(cooking.recipeService(
+                        members, households, articles, recipes, listRecipes, lists, events, time.clock()))
+                .isNotNull();
+        assertThat(cooking.recipeImportService(members, articles, pages)).isNotNull();
     }
 
     @Test

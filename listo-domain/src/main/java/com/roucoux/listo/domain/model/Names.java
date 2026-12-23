@@ -13,12 +13,19 @@ public final class Names {
 
     private Names() {}
 
+    public static boolean isBlank(String raw) {
+        return INVISIBLE
+                .matcher(SPACES.matcher(raw).replaceAll(" "))
+                .replaceAll("")
+                .isEmpty();
+    }
+
     public static String normalize(String raw) {
         if (FORBIDDEN.matcher(raw).find()) {
             throw new InvalidNameException();
         }
         String name = SPACES.matcher(raw).replaceAll(" ").strip();
-        if (INVISIBLE.matcher(name).replaceAll("").isEmpty()) {
+        if (isBlank(name)) {
             throw new InvalidNameException();
         }
         return name;

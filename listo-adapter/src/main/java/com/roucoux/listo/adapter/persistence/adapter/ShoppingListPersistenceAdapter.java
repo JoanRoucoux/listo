@@ -76,7 +76,7 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                 .toList();
     }
 
-    private static ShoppingList toList(ShoppingListEntity found) {
+    static ShoppingList toList(ShoppingListEntity found) {
         return new ShoppingList(
                 found.id(),
                 found.storeId(),
@@ -115,6 +115,11 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
         return mutations
                 .findById(new AppliedMutationEntity.Key(householdId, mutationId))
                 .map(AppliedMutationEntity::articleId);
+    }
+
+    @Override
+    public boolean hasMutation(UUID householdId, UUID mutationId) {
+        return mutations.existsById(new AppliedMutationEntity.Key(householdId, mutationId));
     }
 
     @Override

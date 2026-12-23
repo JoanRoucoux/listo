@@ -31,7 +31,6 @@ class PersistenceArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("..adapter.persistence..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 }

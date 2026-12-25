@@ -18,6 +18,10 @@ public enum Unit {
         return code;
     }
 
+    public boolean isCounted() {
+        return this == PIECE || this == PACK;
+    }
+
     public static Unit ofCode(String code) {
         return Arrays.stream(values())
                 .filter(unit -> unit.code.equals(code))

@@ -51,7 +51,7 @@ class ListSchemaIT extends ApplicationSupport {
             switch (starter.unit()) {
                 case "weight" -> assertThat(starter.usual()).isBetween(50, 5000);
                 case "volume" -> assertThat(starter.usual()).isBetween(10, 1000);
-                default -> assertThat(starter.usual()).isBetween(1, 99);
+                default -> assertThat(starter.usual()).isEqualTo(1);
             }
             if (starter.unit().equals("pack")) {
                 assertThat(starter.packWord()).isIn("paquet", "botte", "boîte", "pot", "sachet", "tête");

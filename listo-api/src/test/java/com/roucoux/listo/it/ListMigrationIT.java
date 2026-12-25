@@ -54,9 +54,26 @@ class ListMigrationIT {
             names.forEach(name -> jdbc.sql("insert into store values (?, ?, ?, now())")
                     .params(UUID.randomUUID(), household, name)
                     .update());
+            Map.of("bananes", 6, "eau", 900, "biere", 330, "lait", 200)
+                    .forEach((name, quantity) -> jdbc.sql("insert into article"
+                                    + " (id, household_id, name, folded_name, aisle, unit, usual_quantity, uses)"
+                                    + " select ?, ?, name, folded_name, aisle, unit, ?, 3 from starter_article"
+                                    + " where folded_name = ?")
+                            .params(UUID.randomUUID(), household, quantity, name)
+                            .update());
             connection.commit();
 
             liquibase.update(new Contexts(), new LabelExpression());
+
+            assertThat(jdbc.sql("select folded_name, usual_quantity from article where household_id = ?")
+                            .param(household)
+                            .query((row, index) -> Map.entry(row.getString(1), row.getInt(2)))
+                            .list())
+                    .containsExactlyInAnyOrder(
+                            Map.entry("bananes", 1),
+                            Map.entry("eau", 150),
+                            Map.entry("biere", 330),
+                            Map.entry("lait", 200));
 
             assertThat(jdbc.sql("select name, folded_name from store")
                             .query((row, index) -> Map.entry(row.getString(1), row.getString(2)))
@@ -75,7 +92,7 @@ class ListMigrationIT {
                             .single())
                     .isEqualTo(1);
 
-            liquibase.rollback(7, new Contexts().toString());
+            liquibase.rollback(8, new Contexts().toString());
 
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_name in ('recipe',"
                                     + " 'recipe_ingredient', 'recipe_step', 'cooking', 'list_recipe',"

@@ -163,10 +163,24 @@ class ShoppingListServiceTest {
         assertThat(change.line().article().name()).isEqualTo("Soda");
         assertThat(change.line().article().packWord()).isEqualTo("paquet");
         assertThat(change.line().article().uses()).isEqualTo(1);
-        assertThat(change.line().article().usualQuantity()).isEqualTo(2);
         assertThatThrownBy(() -> world.lists.add(
                         alex, null, UUID.randomUUID(), new NewArticle(" LAÏT ", Aisle.FRESH, Unit.PIECE), 1))
                 .isInstanceOf(ArticleExistsException.class);
+    }
+
+    @Test
+    void alwaysProposesOneOfWhatIsCounted() {
+        NewArticle leek = new NewArticle("Poireaux", Aisle.FRUITS_VEGETABLES, Unit.PIECE);
+
+        assertThat(world.lists.add(alex, null, UUID.randomUUID(), leek, 3).line())
+                .satisfies(line -> assertThat(line.item().quantity()).isEqualTo(3))
+                .satisfies(line -> assertThat(line.article().usualQuantity()).isEqualTo(1));
+        assertThat(world.lists
+                        .add(alex, null, UUID.randomUUID(), SODA, 2)
+                        .line()
+                        .article()
+                        .usualQuantity())
+                .isEqualTo(1);
     }
 
     @Test

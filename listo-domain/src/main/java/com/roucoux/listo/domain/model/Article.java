@@ -29,6 +29,7 @@ public record Article(
     }
 
     public Article used(int quantity) {
-        return new Article(id, householdId, name, aisle, unit, packWord, quantity, uses + 1);
+        int usual = unit.isCounted() ? 1 : quantity;
+        return new Article(id, householdId, name, aisle, unit, packWord, usual, uses + 1);
     }
 }

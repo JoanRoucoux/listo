@@ -23,10 +23,11 @@ class ShoppingListDomainConfig {
             HouseholdRepositoryPort households,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListRecipeRepositoryPort listRecipes,
             RecipeRepositoryPort recipes,
             ListEventPort events,
             Clock clock) {
-        return new CatalogueService(members, households, articles, lists, recipes, events, clock);
+        return new CatalogueService(members, households, articles, lists, listRecipes, recipes, events, clock);
     }
 
     @Bean

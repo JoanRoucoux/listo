@@ -10,6 +10,7 @@ import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListLine;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.generated.model.ArticleCreation;
 import com.roucoux.listo.generated.model.Author;
@@ -27,7 +28,10 @@ public class ShoppingListRestMapper {
         return new NewArticle(
                 article.getName(),
                 Aisle.ofCode(article.getAisle().getValue()),
-                Unit.ofCode(article.getUnit().getValue()));
+                Unit.ofCode(article.getUnit().getValue()),
+                article.getPackWord() == null
+                        ? null
+                        : PackWord.ofCode(article.getPackWord().getValue()));
     }
 
     public ListAddition toAddition(com.roucoux.listo.generated.model.ListAddition addition) {

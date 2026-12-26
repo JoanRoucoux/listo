@@ -251,7 +251,7 @@ class RecipeServiceTest {
 
         assertThat(updated.recipe().name()).isEqualTo("Flan pâtissier");
         assertThat(updated.recipe().createdAt()).isEqualTo(created.recipe().createdAt());
-        assertThat(events()).containsExactly(ListEvent.Type.RECIPES_CHANGED);
+        assertThat(events()).containsExactly(ListEvent.Type.RECIPES_CHANGED, ListEvent.Type.MENU_CHANGED);
     }
 
     @Test
@@ -289,7 +289,9 @@ class RecipeServiceTest {
         world.recipes.update(alex, recipe, draft("Flan coco", milkIngredient()));
 
         assertThat(world.lists.list(alex, null).list().revision()).isEqualTo(revision + 1);
-        assertThat(events()).containsExactly(ListEvent.Type.RECIPES_CHANGED, ListEvent.Type.LIST_CHANGED);
+        assertThat(events())
+                .containsExactly(
+                        ListEvent.Type.RECIPES_CHANGED, ListEvent.Type.MENU_CHANGED, ListEvent.Type.LIST_CHANGED);
 
         world.recipes.removeRecipe(alex, recipe);
 

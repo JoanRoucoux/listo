@@ -15,6 +15,8 @@ import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
 import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ArticleCorrection;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.Unit;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +65,7 @@ class CatalogueControllerTest extends ControllerSupport {
     void answersTheCorrectedArticle() throws Exception {
         var session = member();
         UUID id = UUID.randomUUID();
-        when(editingArticles.edit(ALEX_ID, id, "Cola", Aisle.GROCERY))
+        when(editingArticles.edit(ALEX_ID, id, new ArticleCorrection("Cola", Aisle.GROCERY, null, null)))
                 .thenReturn(new Article(id, UUID.randomUUID(), "Cola", Aisle.GROCERY, Unit.PACK, "paquet", 2, 7));
 
         mockMvc.perform(patch("/articles/" + id)
@@ -77,10 +79,30 @@ class CatalogueControllerTest extends ControllerSupport {
                 .andExpect(jsonPath("$.aisle").value("grocery"));
     }
 
+    @Test
+    void passesAChangeOfUnitAndOfWord() throws Exception {
+        var session = member();
+        UUID id = UUID.randomUUID();
+        ArticleCorrection correction = new ArticleCorrection(null, null, Unit.PACK, PackWord.BOITE);
+        when(editingArticles.edit(ALEX_ID, id, correction))
+                .thenReturn(new Article(id, UUID.randomUUID(), "Maïs", Aisle.GROCERY, Unit.PACK, "boîte", 1, 0));
+
+        mockMvc.perform(patch("/articles/" + id)
+                        .with(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unit\":\"pack\",\"packWord\":\"boîte\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unit").value("pack"))
+                .andExpect(jsonPath("$.packWord").value("boîte"));
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {
                 "{}",
+                "{\"unit\":\"crate\"}",
+                "{\"packWord\":\"bocal\"}",
                 "{\"name\":null,\"aisle\":null}",
                 "{\"name\":\"\"}",
                 "{\"name\":\"   \"}",

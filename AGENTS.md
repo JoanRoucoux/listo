@@ -77,8 +77,9 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - **Removing an article only sets `removed_at`**: lists, recipes and history still point at it. `findArticles` (suggestions, import recognition), `findKeptArticlesById` (usual articles) and the two lookups by name leave removed articles out; `findArticle` and `findArticlesById` return them, so that what already uses one stays writable. None of that brings it back.
 - Creating an article under the folded name of a removed one brings that one back when the unit is the same (`CatalogueChanges.bringBack`), else makes a new one: names are unique among the articles not removed only.
 - `removed_at` is never written by `save` (`updatable = false`): only `removeArticle` and `restoreArticle` change it, so that counting a use of a removed article does not bring it back.
-- The unit of an article never changes: quantities on lists, recipes and history are written in it.
-- Past lists read the live article: a corrected name or aisle shows on them too.
+- Changing the unit of an article rewrites the lines of the active lists (quantity kept between `piece` and `pack`, else `Unit.defaultQuantity`, which is also the `usualQuantity`). When the quantity is reset, the recipe shares are rescaled in the same proportion, raised or lowered, and each recipe keeps at least 1 where the quantity allows it. Recipes are untouched: their amounts are written in their own `measure`.
+- A quantity sent after a change of unit, by a phone that was offline or has not read the catalogue again, is taken in the new unit: the addition carries no unit. Accepted.
+- Past lists read the live article: a corrected name or aisle shows on them too. Not the unit: before it changes, `list_item.unit` and `pack_word` are filled for the lines of finished lists that have none. Those columns are `insertable = false, updatable = false`, so only that bulk update writes them.
 - A rollback to an API without removal shows removed articles again, and a name held by both a removed article and a new one makes its lookup by name fail.
 
 ## Menu
@@ -88,6 +89,8 @@ Before considering a change done, run the same pipeline as CI: `spotless:check` 
 - Copying a week fills its free evenings from today on, in Europe/Paris: an evening already gone stays empty.
 - A meal covers `meals` slots in a row within its week; the leftovers are not stored. No database constraint keeps two meals off a slot: the household lock and `Meal.fitsBeside` do.
 - Removing a meal only sets `removed_at`, so that a late retry of its `mutationId` plans nothing again. Every reading of the repository leaves removed meals out, `hasPlanned` excepted.
+- `Meal.shopping` and `Menu.unplanned` are derived at every read (`MealShoppings`), never stored, from `list_item_recipe`, `list_recipe`, the cookings and the meals, in a fixed number of queries (`MenuShoppingIT`).
+- Every write that can change what a menu shows publishes `menu-changed` once: meals, any new cooking, a recipe renamed, resized or removed, a recipe joining or leaving a list (addition, withdrawal, item removed, lowered or added again once taken, unit change), a list with recipes finished, a store removed with recipes on its list. A new write of this kind does the same.
 - A cooking marks the meal it names, or else the earliest uncooked meal of the recipe from Monday to today; a meal already cooked, removed or of another recipe is left alone and the cooking is still counted.
 
 ## History

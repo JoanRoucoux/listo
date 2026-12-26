@@ -2,23 +2,27 @@ package com.roucoux.listo.domain.service;
 
 import com.roucoux.listo.domain.exception.business.ArticleExistsException;
 import com.roucoux.listo.domain.exception.business.ArticleNotFoundException;
-import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ArticleCorrection;
 import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.ListEvent;
+import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.in.EditArticleUseCase;
 import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.domain.port.in.RemoveArticleUseCase;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase, RemoveArticleUseCase {
@@ -28,6 +32,8 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
     private final ArticleRepositoryPort articles;
     private final ListEventPort events;
     private final CatalogueChanges changes;
+    private final ShoppingListRepositoryPort lists;
+    private final ListRecipeRepositoryPort listRecipes;
     private final Clock clock;
 
     public CatalogueService(
@@ -35,6 +41,7 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
             HouseholdRepositoryPort households,
             ArticleRepositoryPort articles,
             ShoppingListRepositoryPort lists,
+            ListRecipeRepositoryPort listRecipes,
             RecipeRepositoryPort recipes,
             ListEventPort events,
             Clock clock) {
@@ -43,6 +50,8 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
         this.articles = articles;
         this.events = events;
         this.changes = new CatalogueChanges(articles, lists, recipes, events, clock);
+        this.lists = lists;
+        this.listRecipes = listRecipes;
         this.clock = clock;
     }
 
@@ -52,11 +61,13 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
     }
 
     @Override
-    public Article edit(UUID memberId, UUID articleId, String name, Aisle aisle) {
+    public Article edit(UUID memberId, UUID articleId, ArticleCorrection correction) {
         Member author = locked(memberId);
         Article current = kept(author.householdId(), articleId).orElseThrow(ArticleNotFoundException::new);
         Article edited = current.corrected(
-                name == null ? current.name() : ArticleName.normalize(name), aisle == null ? current.aisle() : aisle);
+                        correction.name() == null ? current.name() : ArticleName.normalize(correction.name()),
+                        correction.aisle() == null ? current.aisle() : correction.aisle())
+                .recounted(correction.unit(), correction.packWord());
         if (edited.equals(current)) {
             return current;
         }
@@ -66,8 +77,13 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
             throw new ArticleExistsException();
         }
         articles.save(edited);
+        boolean recipesMoved = edited.unit() != current.unit() && recount(author.householdId(), current, edited);
         announce(author);
         changes.tellWhatShows(author, articleId, null);
+        if (recipesMoved) {
+            events.publish(
+                    new ListEvent(ListEvent.Type.MENU_CHANGED, author.householdId(), null, author, null, null, null));
+        }
         return edited;
     }
 
@@ -82,6 +98,23 @@ public class CatalogueService implements ListArticlesUseCase, EditArticleUseCase
         }
         articles.removeArticle(articleId, clock.instant());
         announce(author);
+    }
+
+    private boolean recount(UUID householdId, Article before, Article after) {
+        boolean recipesMoved = false;
+        lists.keepCountingOfFinished(householdId, before.id(), before.counting());
+        for (ShoppingList list : lists.findActiveListsShowing(householdId, before.id())) {
+            Set<UUID> recipesBefore = ShareLowering.recipesOn(listRecipes, list.id());
+            for (ListItem item : lists.findItems(list.id())) {
+                int quantity = before.unit().converted(item.quantity(), after.unit());
+                if (item.articleId().equals(before.id()) && quantity != item.quantity()) {
+                    lists.save(item.withQuantity(quantity));
+                    ShareLowering.rescale(listRecipes, list.id(), item.withQuantity(quantity), item.quantity());
+                }
+            }
+            recipesMoved |= !ShareLowering.recipesOn(listRecipes, list.id()).equals(recipesBefore);
+        }
+        return recipesMoved;
     }
 
     private Optional<Article> kept(UUID householdId, UUID articleId) {

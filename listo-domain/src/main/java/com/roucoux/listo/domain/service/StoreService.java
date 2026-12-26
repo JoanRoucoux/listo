@@ -22,6 +22,7 @@ import com.roucoux.listo.domain.port.in.RemoveStoreUseCase;
 import com.roucoux.listo.domain.port.in.RenameStoreUseCase;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Clock;
@@ -42,6 +43,7 @@ public class StoreService
     private final MemberRepositoryPort members;
     private final HouseholdRepositoryPort households;
     private final ShoppingListRepositoryPort lists;
+    private final ListRecipeRepositoryPort listRecipes;
     private final ListEventPort events;
     private final Clock clock;
 
@@ -49,11 +51,13 @@ public class StoreService
             MemberRepositoryPort members,
             HouseholdRepositoryPort households,
             ShoppingListRepositoryPort lists,
+            ListRecipeRepositoryPort listRecipes,
             ListEventPort events,
             Clock clock) {
         this.members = members;
         this.households = households;
         this.lists = lists;
+        this.listRecipes = listRecipes;
         this.events = events;
         this.clock = clock;
     }
@@ -127,7 +131,12 @@ public class StoreService
             throw new LastStoreException();
         }
         households.remove(storeId, clock.instant());
-        announce(author, lists.findActive(storeId));
+        ShoppingList list = lists.findActive(storeId);
+        announce(author, list);
+        if (!ShareLowering.recipesOn(listRecipes, list.id()).isEmpty()) {
+            events.publish(
+                    new ListEvent(ListEvent.Type.MENU_CHANGED, author.householdId(), null, author, null, null, null));
+        }
     }
 
     @Override

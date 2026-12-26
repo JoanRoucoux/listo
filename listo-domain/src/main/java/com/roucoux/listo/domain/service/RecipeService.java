@@ -20,7 +20,6 @@ import com.roucoux.listo.domain.model.Recipe;
 import com.roucoux.listo.domain.model.RecipeDraft;
 import com.roucoux.listo.domain.model.RecipeView;
 import com.roucoux.listo.domain.model.ShoppingList;
-import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.domain.model.Week;
 import com.roucoux.listo.domain.port.in.CookRecipeUseCase;
 import com.roucoux.listo.domain.port.in.CreateRecipeUseCase;
@@ -62,9 +61,6 @@ public class RecipeService
     private static final int MAX_RECIPES = 1000;
 
     private static final Pattern FORBIDDEN_IN_A_STEP = Pattern.compile("[\\p{Cc}\\p{Cs}&&[^\\n\\t]]");
-
-    private static final Map<Unit, Integer> USUAL_QUANTITIES =
-            Map.of(Unit.PIECE, 1, Unit.WEIGHT, 250, Unit.VOLUME, 50, Unit.PACK, 1);
 
     private final MemberRepositoryPort members;
     private final CatalogueChanges catalogue;
@@ -163,7 +159,7 @@ public class RecipeService
         }
         announce(author);
         boolean renamed = !updated.name().equals(current.name());
-        if ((renamed || updated.servings() != current.servings()) && meals.hasMealsOf(author.householdId(), recipeId)) {
+        if (renamed || updated.servings() != current.servings()) {
             announce(author, ListEvent.Type.MENU_CHANGED);
         }
         if (renamed) {
@@ -183,6 +179,7 @@ public class RecipeService
         }
         recipes.removeRecipe(recipeId, clock.instant());
         announce(author);
+        announce(author, ListEvent.Type.MENU_CHANGED);
         changeListsWith(author, recipeId);
     }
 
@@ -202,9 +199,7 @@ public class RecipeService
                     mutationId,
                     marked.map(Meal::id).orElse(null));
             announce(author);
-            if (marked.isPresent()) {
-                announce(author, ListEvent.Type.MENU_CHANGED);
-            }
+            announce(author, ListEvent.Type.MENU_CHANGED);
         }
         return view(recipe);
     }
@@ -249,9 +244,9 @@ public class RecipeService
     private Article reusedOrNew(Member author, IngredientDraft draft) {
         Article wanted = Article.create(author.householdId(), draft.article());
         return articles.findArticleNamed(author.householdId(), wanted.name())
-                .or(() -> catalogue.bringBack(author, wanted, null))
+                .or(() -> catalogue.bringBack(author, wanted, draft.article().packWord(), null))
                 .orElseGet(() -> {
-                    Article article = wanted.usuallyTaken(USUAL_QUANTITIES.get(wanted.unit()));
+                    Article article = wanted.usuallyTaken(wanted.unit().defaultQuantity());
                     articles.save(article);
                     return article;
                 });

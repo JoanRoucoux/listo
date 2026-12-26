@@ -5,6 +5,8 @@ import com.roucoux.listo.domain.model.Share;
 import com.roucoux.listo.domain.model.ShoppingList;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public interface ListRecipeRepositoryPort {
@@ -14,6 +16,10 @@ public interface ListRecipeRepositoryPort {
     List<Share> findShares(UUID listId);
 
     List<ShoppingList> findActiveListsWith(UUID householdId, UUID recipeId);
+
+    Set<UUID> findListedRecipes(UUID householdId);
+
+    Map<UUID, Instant> findBoughtRecipes(UUID householdId, Instant since);
 
     void saveListRecipe(UUID listId, ListRecipe recipe);
 

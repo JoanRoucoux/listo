@@ -18,8 +18,6 @@ public interface MealJpaRepository extends JpaRepository<MealEntity, UUID> {
 
     boolean existsByHouseholdIdAndMutationId(UUID householdId, UUID mutationId);
 
-    boolean existsByHouseholdIdAndRecipeIdAndRemovedAtIsNull(UUID householdId, UUID recipeId);
-
     @Query("""
             select distinct m.day from MealEntity m
             where m.householdId = :householdId and m.removedAt is null and m.day < :before

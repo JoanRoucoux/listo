@@ -1,7 +1,6 @@
 package com.roucoux.listo.application.controller;
 
 import com.roucoux.listo.application.mapper.CatalogueRestMapper;
-import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.port.in.FindMemberUseCase;
 import com.roucoux.listo.domain.port.in.ListArticlesUseCase;
 import com.roucoux.listo.generated.api.CatalogueApi;
@@ -52,14 +51,14 @@ class CatalogueController implements CatalogueApi {
 
     @Override
     public ResponseEntity<Article> editArticle(UUID articleId, ArticleChange change) {
-        if (change.getName() == null && change.getAisle() == null) {
+        if (change.getName() == null
+                && change.getAisle() == null
+                && change.getUnit() == null
+                && change.getPackWord() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One field at least");
         }
-        Aisle aisle = change.getAisle() == null
-                ? null
-                : Aisle.ofCode(change.getAisle().getValue());
         return ResponseEntity.ok(
-                mapper.toArticle(changes.edit(CurrentMember.of(members).id(), articleId, change.getName(), aisle)));
+                mapper.toArticle(changes.edit(CurrentMember.of(members).id(), articleId, mapper.toCorrection(change))));
     }
 
     @Override

@@ -181,7 +181,7 @@ class MenuServiceTest {
         assertThat(world.menus.plan(alex, plan).meals()).isEmpty();
 
         assertThat(world.store.meals).hasSize(1);
-        assertThat(menuEvents()).isEqualTo(events + 1);
+        assertThat(menuEvents()).isEqualTo(events + 2);
     }
 
     @Test
@@ -208,14 +208,14 @@ class MenuServiceTest {
                 alex, other, new RecipeDraft(null, "B", 4, null, List.of(), null, List.of(salt()), List.of()));
         world.recipes.update(
                 alex, soup, new RecipeDraft(null, "Soupe", 4, 10, List.of(), null, List.of(salt()), List.of()));
-        assertThat(menuEvents()).isEqualTo(events);
+        assertThat(menuEvents()).isEqualTo(events + 1);
 
         world.recipes.update(
                 alex, soup, new RecipeDraft(null, "Velouté", 4, 10, List.of(), null, List.of(salt()), List.of()));
         world.recipes.update(
                 alex, soup, new RecipeDraft(null, "Velouté", 6, 10, List.of(), null, List.of(salt()), List.of()));
 
-        assertThat(menuEvents()).isEqualTo(events + 2);
+        assertThat(menuEvents()).isEqualTo(events + 3);
     }
 
     @Test
@@ -390,7 +390,7 @@ class MenuServiceTest {
         assertThat(stored(later).cookedAt()).isEqualTo(cookedAt);
         assertThat(stored(first).cookedAt()).isNull();
         assertThat(stored(other).cookedAt()).isNull();
-        assertThat(menuEvents()).isEqualTo(events);
+        assertThat(menuEvents()).isEqualTo(events + 3);
         assertThat(world.store.cookings.values())
                 .hasSize(4)
                 .filteredOn(cooking -> cooking.mealId() != null)

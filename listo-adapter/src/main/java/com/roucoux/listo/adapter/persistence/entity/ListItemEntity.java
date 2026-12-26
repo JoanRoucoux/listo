@@ -37,6 +37,12 @@ public class ListItemEntity {
     @Column(nullable = false)
     private int carried;
 
+    @Column(insertable = false, updatable = false, length = 10)
+    private String unit;
+
+    @Column(insertable = false, updatable = false, length = 20)
+    private String packWord;
+
     protected ListItemEntity() {}
 
     public ListItemEntity(
@@ -94,5 +100,13 @@ public class ListItemEntity {
 
     public int carried() {
         return carried;
+    }
+
+    public String unit() {
+        return unit;
+    }
+
+    public String packWord() {
+        return packWord;
     }
 }

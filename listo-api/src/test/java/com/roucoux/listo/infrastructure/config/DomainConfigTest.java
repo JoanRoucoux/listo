@@ -61,10 +61,11 @@ class DomainConfigTest {
                                 time.clock(),
                                 time.randomGenerator()))
                 .isNotNull();
-        assertThat(new StoreDomainConfig().storeService(members, households, lists, events, time.clock()))
+        assertThat(new StoreDomainConfig().storeService(members, households, lists, listRecipes, events, time.clock()))
                 .isNotNull();
         ShoppingListDomainConfig shopping = new ShoppingListDomainConfig();
-        assertThat(shopping.catalogueService(members, households, articles, lists, recipes, events, time.clock()))
+        assertThat(shopping.catalogueService(
+                        members, households, articles, lists, listRecipes, recipes, events, time.clock()))
                 .isNotNull();
         assertThat(shopping.shoppingListService(
                         members, households, articles, lists, listRecipes, recipes, events, time.clock()))
@@ -87,7 +88,8 @@ class DomainConfigTest {
                 .isNotNull();
         assertThat(time.zone()).isEqualTo(ZoneId.of("Europe/Paris"));
         assertThat(new MenuDomainConfig()
-                        .menuService(members, households, meals, recipes, events, time.clock(), time.zone()))
+                        .menuService(
+                                members, households, meals, recipes, listRecipes, events, time.clock(), time.zone()))
                 .isNotNull();
         assertThat(new HistoryDomainConfig().historyService(members, households, articles, lists))
                 .isNotNull();

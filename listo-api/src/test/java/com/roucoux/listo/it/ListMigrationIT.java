@@ -93,7 +93,7 @@ class ListMigrationIT {
                             .single())
                     .isEqualTo(1);
 
-            liquibase.rollback(10, new Contexts().toString());
+            liquibase.rollback(11, new Contexts().toString());
 
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_name in ('recipe',"
                                     + " 'recipe_ingredient', 'recipe_step', 'cooking', 'list_recipe',"

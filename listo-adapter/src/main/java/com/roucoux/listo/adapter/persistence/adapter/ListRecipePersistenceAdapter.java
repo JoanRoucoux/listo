@@ -13,7 +13,10 @@ import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -54,6 +57,18 @@ class ListRecipePersistenceAdapter implements ListRecipeRepositoryPort {
         return lists.findActiveWith(householdId, recipeId).stream()
                 .map(ShoppingListPersistenceAdapter::toList)
                 .toList();
+    }
+
+    @Override
+    public Set<UUID> findListedRecipes(UUID householdId) {
+        return Set.copyOf(listRecipes.findListed(householdId));
+    }
+
+    @Override
+    public Map<UUID, Instant> findBoughtRecipes(UUID householdId, Instant since) {
+        return listRecipes.findBought(householdId, since).stream()
+                .collect(Collectors.toMap(
+                        ListRecipeJpaRepository.Bought::recipeId, ListRecipeJpaRepository.Bought::finishedAt));
     }
 
     @Override

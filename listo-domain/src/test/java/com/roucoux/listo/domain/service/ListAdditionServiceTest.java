@@ -151,7 +151,9 @@ class ListAdditionServiceTest {
         assertThat(content.recipes()).extracting(ListRecipe::name).containsExactlyInAnyOrder("Crêpes", "Gâteau");
         assertThat(line(content, flour).recipeIds()).containsExactlyInAnyOrder(crepes, cake);
         assertThat(content.list().revision()).isEqualTo(revision + 1);
-        assertThat(world.store.events).extracting(ListEvent::type).containsExactly(ListEvent.Type.LIST_CHANGED);
+        assertThat(world.store.events)
+                .extracting(ListEvent::type)
+                .containsExactly(ListEvent.Type.LIST_CHANGED, ListEvent.Type.MENU_CHANGED);
         assertThat(known(flour)).isEqualTo(before);
         assertThat(world.store.checks).containsExactly(2);
     }
@@ -221,7 +223,9 @@ class ListAdditionServiceTest {
 
         assertThat(summary(content)).containsExactly("Farine 100 0", "Œufs 2 0");
         assertThat(content.recipes()).isEmpty();
-        assertThat(world.store.events).extracting(ListEvent::type).containsExactly(ListEvent.Type.LIST_CHANGED);
+        assertThat(world.store.events)
+                .extracting(ListEvent::type)
+                .containsExactly(ListEvent.Type.LIST_CHANGED, ListEvent.Type.MENU_CHANGED);
         assertThat(world.store.shares).isEmpty();
     }
 

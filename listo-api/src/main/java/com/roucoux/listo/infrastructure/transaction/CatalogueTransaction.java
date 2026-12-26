@@ -1,7 +1,7 @@
 package com.roucoux.listo.infrastructure.transaction;
 
-import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ArticleCorrection;
 import com.roucoux.listo.domain.port.in.EditArticleUseCase;
 import com.roucoux.listo.domain.port.in.RemoveArticleUseCase;
 import java.util.UUID;
@@ -20,8 +20,8 @@ public class CatalogueTransaction {
     }
 
     @Transactional
-    public Article edit(UUID memberId, UUID articleId, String name, Aisle aisle) {
-        return editing.edit(memberId, articleId, name, aisle);
+    public Article edit(UUID memberId, UUID articleId, ArticleCorrection correction) {
+        return editing.edit(memberId, articleId, correction);
     }
 
     @Transactional

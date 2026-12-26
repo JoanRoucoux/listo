@@ -1,5 +1,6 @@
 package com.roucoux.listo.domain.port.out;
 
+import com.roucoux.listo.domain.model.Counting;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Shopping;
 import com.roucoux.listo.domain.model.ShoppingList;
@@ -31,6 +32,8 @@ public interface ShoppingListRepositoryPort {
     Map<UUID, Integer> countLeft(Collection<UUID> storeIds);
 
     List<ListItem> findItems(UUID listId);
+
+    void keepCountingOfFinished(UUID householdId, UUID articleId, Counting counting);
 
     void save(ShoppingList list);
 

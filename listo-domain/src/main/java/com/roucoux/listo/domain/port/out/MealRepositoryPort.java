@@ -15,8 +15,6 @@ public interface MealRepositoryPort {
 
     boolean hasPlanned(UUID householdId, UUID mutationId);
 
-    boolean hasMealsOf(UUID householdId, UUID recipeId);
-
     List<LocalDate> findPlannedDaysBefore(UUID householdId, LocalDate before, int limit);
 
     void save(Meal meal);

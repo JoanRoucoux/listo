@@ -37,7 +37,7 @@ final class ArticleRecognition {
                         .filter(candidate -> candidate.words().equals(words))
                         .findFirst())
                 .or(() -> known.stream()
-                        .filter(candidate -> starts(written, candidate.written()))
+                        .filter(candidate -> starts(written, candidate.written()) && !dried(written, candidate))
                         .max(Comparator.<Known>comparingInt(
                                         candidate -> candidate.words().size())
                                 .thenComparingInt(
@@ -49,7 +49,7 @@ final class ArticleRecognition {
         List<String> words = words(name);
         Optional<CookingAisles.Match> usual = CookingAisles.match(name);
         List<Aisle> aisles = known.stream()
-                .filter(candidate -> mentions(words, candidate.words()))
+                .filter(candidate -> mentions(words, candidate.words()) && !dried(words, candidate))
                 .filter(candidate -> usual.stream().allMatch(match -> names(words, candidate.words(), match)))
                 .map(candidate -> candidate.article().aisle())
                 .distinct()
@@ -76,6 +76,19 @@ final class ArticleRecognition {
         int start = Collections.indexOfSubList(line, article);
         int next = start + article.size();
         return start >= 0 && (next == line.size() || !DOUGHS.contains(line.get(next)));
+    }
+
+    private static boolean dried(List<String> line, Known candidate) {
+        int start = Collections.indexOfSubList(singulars(line), candidate.words());
+        int next = start + candidate.words().size();
+        return candidate.article().aisle() == Aisle.FRUITS_VEGETABLES
+                && start >= 0
+                && next < line.size()
+                && CookingAisles.DRIED.contains(singular(line.get(next)));
+    }
+
+    private static List<String> singulars(List<String> words) {
+        return words.stream().map(ArticleRecognition::singular).toList();
     }
 
     static List<String> written(String name) {

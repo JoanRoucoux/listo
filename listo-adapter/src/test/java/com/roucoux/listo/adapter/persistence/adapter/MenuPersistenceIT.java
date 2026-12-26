@@ -124,8 +124,6 @@ class MenuPersistenceIT {
             assertThat(meals.findMeal(other, monday.id())).isEmpty();
             assertThat(meals.hasPlanned(home, monday.mutationId())).isTrue();
             assertThat(meals.hasPlanned(other, monday.mutationId())).isFalse();
-            assertThat(meals.hasMealsOf(home, soup.id())).isTrue();
-            assertThat(meals.hasMealsOf(other, soup.id())).isFalse();
 
             meals.save(monday.covering(3, NOW).cooked(NOW));
             reload();

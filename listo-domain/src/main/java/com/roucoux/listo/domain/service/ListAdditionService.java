@@ -91,7 +91,11 @@ public class ListAdditionService implements AddToListUseCase, WithdrawRecipeUseC
         }
         lists.saveMutation(householdId, addition.mutationId(), null, now);
         listRecipes.saveCupboardCheck(householdId, now, addition.skipped());
-        return views.content(householdId, changed ? announced(author, list, basket, now) : list);
+        ShoppingList shown = changed ? announced(author, list, basket, now) : list;
+        if (basket.movedRecipes()) {
+            announceMenu(author);
+        }
+        return views.content(householdId, shown);
     }
 
     @Override
@@ -106,7 +110,9 @@ public class ListAdditionService implements AddToListUseCase, WithdrawRecipeUseC
         basket.giveBack(recipeId);
         basket.save(lists, listRecipes);
         listRecipes.deleteListRecipe(list.id(), recipeId);
-        return views.content(author.householdId(), announced(author, list, basket, clock.instant()));
+        ShoppingList shown = announced(author, list, basket, clock.instant());
+        announceMenu(author);
+        return views.content(author.householdId(), shown);
     }
 
     private void check(UUID householdId, ListAddition addition) {
@@ -144,6 +150,11 @@ public class ListAdditionService implements AddToListUseCase, WithdrawRecipeUseC
         events.publish(
                 new ListEvent(ListEvent.Type.LIST_CHANGED, author.householdId(), changed, author, null, null, null));
         return changed;
+    }
+
+    private void announceMenu(Member author) {
+        events.publish(
+                new ListEvent(ListEvent.Type.MENU_CHANGED, author.householdId(), null, author, null, null, null));
     }
 
     private Member locked(UUID memberId) {

@@ -73,7 +73,65 @@ class RecipeImportServiceTest {
                         Aisle.FRUITS_VEGETABLES,
                         Unit.WEIGHT,
                         Measure.PIECE,
-                        ingredient("2 oignons").amount()));
+                        ingredient("2 oignons").amount(),
+                        null));
+    }
+
+    @Test
+    void keepsThePackWordOfALineForAnArticleTheHouseholdDoesNotKnow() {
+        assertThat(ingredient("2 boites de pois chiches").packWord()).isEqualTo("boîte");
+        assertThat(ingredient("1 tete d'ail noir").packWord()).isEqualTo("tête");
+        assertThat(ingredient("1 bouteille de vin blanc").packWord()).isEqualTo("bouteille");
+        assertThat(ingredient("2 barquettes de framboises").packWord()).isEqualTo("barquette");
+        assertThat(ingredient("1 gousse de vanille").packWord()).isEqualTo("paquet");
+        assertThat(ingredient("200 g de riz").packWord()).isNull();
+        assertThat(ingredient("2 filets de poisson"))
+                .extracting(ImportedIngredient::unit, ImportedIngredient::packWord)
+                .containsExactly(Unit.PIECE, null);
+    }
+
+    @Test
+    void givesAKnownArticleItsOwnUnitAndWord() {
+        article("Coulis", Aisle.GROCERY, Unit.PACK);
+        article("Sucre", Aisle.GROCERY, Unit.WEIGHT);
+
+        assertThat(ingredient("2 bouteilles de coulis").packWord()).isEqualTo("paquet");
+        assertThat(ingredient("1 sachet de sucre"))
+                .extracting(ImportedIngredient::unit, ImportedIngredient::packWord)
+                .containsExactly(Unit.WEIGHT, null);
+    }
+
+    @Test
+    void doesNotTakeADriedIngredientForTheFreshArticle() {
+        UUID coriander = article("Coriandre", Aisle.FRUITS_VEGETABLES, Unit.PACK);
+        UUID grapes = article("Raisin", Aisle.FRUITS_VEGETABLES, Unit.WEIGHT);
+        article("Gingembre", Aisle.FRUITS_VEGETABLES, Unit.WEIGHT);
+        article("Basilic", Aisle.FRUITS_VEGETABLES, Unit.PACK);
+        article("Menthe", Aisle.FRUITS_VEGETABLES, Unit.PACK);
+
+        for (String line : List.of(
+                "1 c. à café de coriandre moulue",
+                "1 c. à café de gingembre moulu",
+                "50 g de raisins secs",
+                "1 raisin sec",
+                "1 c. à soupe de basilic séché",
+                "1 c. à café de menthe séchée")) {
+            assertThat(ingredient(line))
+                    .as(line)
+                    .satisfies(found -> assertThat(found.articleId()).isNull())
+                    .satisfies(found -> assertThat(found.aisle()).isNotEqualTo(Aisle.FRUITS_VEGETABLES));
+        }
+        assertThat(ingredient("coriandre").articleId()).isEqualTo(coriander);
+        assertThat(ingredient("1 botte de coriandre fraîche").articleId()).isEqualTo(coriander);
+        assertThat(ingredient("1 raisin blanc").articleId()).isEqualTo(grapes);
+    }
+
+    @Test
+    void stillRecognisesAnArticleNamedAfterTheDriedIngredient() {
+        article("Coriandre", Aisle.FRUITS_VEGETABLES, Unit.PACK);
+        UUID ground = article("Coriandre moulue", Aisle.GROCERY, Unit.PACK);
+
+        assertThat(ingredient("1 c. à café de coriandre moulue").articleId()).isEqualTo(ground);
     }
 
     @Test

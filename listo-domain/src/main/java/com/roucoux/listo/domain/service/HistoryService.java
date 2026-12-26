@@ -113,7 +113,8 @@ public class HistoryService implements ListPastListsUseCase, GetRecapUseCase, Li
                 .collect(Collectors.groupingBy(
                         ListItem::listId,
                         Collectors.mapping(
-                                item -> new PastItem(known.get(item.articleId()), item.quantity()),
+                                item -> new PastItem(
+                                        known.get(item.articleId()).boughtAs(item.boughtAs()), item.quantity()),
                                 Collectors.toList())));
         return finished.stream()
                 .map(list -> new PastList(

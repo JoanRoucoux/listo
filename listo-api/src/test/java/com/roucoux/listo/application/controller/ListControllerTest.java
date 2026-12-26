@@ -27,6 +27,7 @@ import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.ListLine;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Unit;
 import java.net.URI;
@@ -70,7 +71,7 @@ class ListControllerTest extends ControllerSupport {
         Member alex = new Member(ALEX_ID, "Alex", "Alex", null, null, NOW, NOW);
         Article soda = new Article(ARTICLE, UUID.randomUUID(), "Soda", Aisle.DRINKS, Unit.PACK, "paquet", 2, 1);
         ListItem item =
-                new ListItem(ITEM, LIST, ARTICLE, 2, ALEX_ID, NOW, taken ? ALEX_ID : null, taken ? NOW : null, 0);
+                new ListItem(ITEM, LIST, ARTICLE, 2, ALEX_ID, NOW, taken ? ALEX_ID : null, taken ? NOW : null, 0, null);
         return new ListLine(item, soda, alex, taken ? alex : null, List.of());
     }
 
@@ -170,6 +171,19 @@ class ListControllerTest extends ControllerSupport {
                                 + "\"article\":{\"name\":\"soda\",\"aisle\":\"drinks\",\"unit\":\"pack\"}}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.item").doesNotExist());
+    }
+
+    @Test
+    void addsANewArticleWithItsWordAndRefusesAWordForWhatIsNotAPack() throws Exception {
+        var session = member();
+        NewArticle cider = new NewArticle("Cidre", Aisle.DRINKS, Unit.PACK, PackWord.BOUTEILLE);
+        when(adding.add(ALEX_ID, null, MUTATION, cider, 2)).thenReturn(new ItemChange(ACTIVE, null));
+        String body = "{\"mutationId\":\"" + MUTATION + "\",\"quantity\":2,\"article\":{\"name\":\"Cidre\","
+                + "\"aisle\":\"drinks\",\"unit\":\"pack\",\"packWord\":\"bouteille\"}}";
+
+        send(session, "POST", "/list/items", body).andExpect(status().isOk());
+        send(session, "POST", "/list/items", body.replace("\"unit\":\"pack\"", "\"unit\":\"volume\""))
+                .andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest

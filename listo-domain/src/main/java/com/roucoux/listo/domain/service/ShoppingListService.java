@@ -32,7 +32,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -133,11 +132,13 @@ public class ShoppingListService
         if (found.isEmpty()) {
             return new ItemChange(active.list(), null);
         }
+        Set<UUID> recipesBefore = recipesOn(active);
         listRecipes.deleteShares(itemId);
         lists.deleteItem(itemId);
         active.items().remove(found.get());
         ShoppingList list = changed(active);
         announce(ListEvent.Type.ITEM_REMOVED, active, list, null, itemId, null);
+        announceMenuIfMoved(active, recipesBefore);
         return new ItemChange(list, null);
     }
 
@@ -161,6 +162,7 @@ public class ShoppingListService
                 carried.size(),
                 (int) carried.stream().filter(item -> item.carried() > 0).count(),
                 completeRecipes(active));
+        boolean heldRecipes = !listRecipes.findShares(list.id()).isEmpty();
         lists.save(archived);
         ShoppingList next = ShoppingList.open(list.storeId(), now);
         lists.save(next);
@@ -168,6 +170,9 @@ public class ShoppingListService
         carried.forEach(item -> lists.save(item.movedTo(next.id())));
         lists.deleteMutationsBefore(active.householdId(), now.minus(MUTATIONS_KEPT));
         announce(ListEvent.Type.LIST_FINISHED, active, archived, null, null, null);
+        if (heldRecipes) {
+            announceMenu(active);
+        }
         return views.content(active.householdId(), next);
     }
 
@@ -195,7 +200,9 @@ public class ShoppingListService
             return new ItemChange(active.list(), views.line(householdId, item, article));
         }
         lists.save(item);
-        if (existing.map(ListItem::isTaken).orElse(false)) {
+        boolean takenAgain = existing.map(ListItem::isTaken).orElse(false);
+        Set<UUID> recipesBefore = takenAgain ? recipesOn(active) : Set.of();
+        if (takenAgain) {
             listRecipes.deleteShares(item.id());
         }
         existing.ifPresent(active.items()::remove);
@@ -203,6 +210,9 @@ public class ShoppingListService
         ShoppingList list = changed(active);
         ListLine line = views.line(householdId, item, article);
         announce(ListEvent.Type.ITEM_ADDED, active, list, line, null, mutationId);
+        if (takenAgain) {
+            announceMenuIfMoved(active, recipesBefore);
+        }
         return new ItemChange(list, line);
     }
 
@@ -222,43 +232,20 @@ public class ShoppingListService
                     active.list(), views.line(active.householdId(), item, articleOf(active.householdId(), item)));
         }
         lists.save(updated);
-        if (updated.quantity() < item.quantity()) {
-            lowerShares(active.list().id(), updated);
+        boolean lowered = updated.quantity() < item.quantity();
+        Set<UUID> recipesBefore = lowered ? recipesOn(active) : Set.of();
+        if (lowered) {
+            ShareLowering.lower(listRecipes, active.list().id(), updated);
         }
         active.items().remove(item);
         active.items().add(updated);
         ShoppingList list = changed(active);
         ListLine line = views.line(active.householdId(), updated, articleOf(active.householdId(), updated));
         announce(type, active, list, line, null, null);
+        if (lowered) {
+            announceMenuIfMoved(active, recipesBefore);
+        }
         return new ItemChange(list, line);
-    }
-
-    private void lowerShares(UUID listId, ListItem item) {
-        List<Share> shares = listRecipes.findShares(listId).stream()
-                .filter(share -> share.itemId().equals(item.id()))
-                .sorted(Comparator.comparing(Share::recipeId))
-                .toList();
-        long brought = shares.stream().mapToLong(Share::quantity).sum();
-        if (brought <= item.quantity()) {
-            return;
-        }
-        long left = item.quantity()
-                - shares.stream()
-                        .mapToLong(share -> (long) share.quantity() * item.quantity() / brought)
-                        .sum();
-        List<Share> byRemainder = shares.stream()
-                .sorted(Comparator.comparingLong((Share share) -> (long) share.quantity() * item.quantity() % brought)
-                        .reversed())
-                .toList();
-        for (int index = 0; index < byRemainder.size(); index++) {
-            Share share = byRemainder.get(index);
-            int lowered = (int) ((long) share.quantity() * item.quantity() / brought) + (index < left ? 1 : 0);
-            if (lowered == 0) {
-                listRecipes.deleteShare(item.id(), share.recipeId());
-            } else {
-                listRecipes.saveShare(new Share(item.id(), share.recipeId(), lowered));
-            }
-        }
     }
 
     private int completeRecipes(Active active) {
@@ -297,7 +284,11 @@ public class ShoppingListService
             throw new ArticleExistsException();
         }
         return catalogue
-                .bringBack(active.author(), article, active.list().storeId())
+                .bringBack(
+                        active.author(),
+                        article,
+                        wanted.packWord(),
+                        active.list().storeId())
                 .orElse(article);
     }
 
@@ -315,6 +306,21 @@ public class ShoppingListService
     private void announce(
             ListEvent.Type type, Active active, ShoppingList list, ListLine line, UUID itemId, UUID mutationId) {
         events.publish(new ListEvent(type, active.householdId(), list, active.author(), line, itemId, mutationId));
+    }
+
+    private Set<UUID> recipesOn(Active active) {
+        return ShareLowering.recipesOn(listRecipes, active.list().id());
+    }
+
+    private void announceMenuIfMoved(Active active, Set<UUID> recipesBefore) {
+        if (!recipesOn(active).equals(recipesBefore)) {
+            announceMenu(active);
+        }
+    }
+
+    private void announceMenu(Active active) {
+        events.publish(new ListEvent(
+                ListEvent.Type.MENU_CHANGED, active.householdId(), null, active.author(), null, null, null));
     }
 
     private ShoppingList changed(Active active) {

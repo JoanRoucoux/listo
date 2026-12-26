@@ -3,15 +3,19 @@ package com.roucoux.listo.domain.service;
 import com.roucoux.listo.domain.exception.business.MealNotFoundException;
 import com.roucoux.listo.domain.exception.business.RecipeNotFoundException;
 import com.roucoux.listo.domain.exception.business.SlotTakenException;
+import com.roucoux.listo.domain.model.ArticleName;
+import com.roucoux.listo.domain.model.Cookings;
 import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.Meal;
 import com.roucoux.listo.domain.model.MealPlan;
+import com.roucoux.listo.domain.model.MealShopping;
 import com.roucoux.listo.domain.model.MealSlot;
 import com.roucoux.listo.domain.model.Member;
 import com.roucoux.listo.domain.model.Menu;
 import com.roucoux.listo.domain.model.PastWeek;
 import com.roucoux.listo.domain.model.PlannedMeal;
 import com.roucoux.listo.domain.model.PlannedRecipe;
+import com.roucoux.listo.domain.model.UnplannedRecipe;
 import com.roucoux.listo.domain.model.Week;
 import com.roucoux.listo.domain.port.in.ChangeMealUseCase;
 import com.roucoux.listo.domain.port.in.CopyWeekUseCase;
@@ -21,10 +25,12 @@ import com.roucoux.listo.domain.port.in.PlanMealUseCase;
 import com.roucoux.listo.domain.port.in.RemoveMealUseCase;
 import com.roucoux.listo.domain.port.out.HouseholdRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
+import com.roucoux.listo.domain.port.out.ListRecipeRepositoryPort;
 import com.roucoux.listo.domain.port.out.MealRepositoryPort;
 import com.roucoux.listo.domain.port.out.MemberRepositoryPort;
 import com.roucoux.listo.domain.port.out.RecipeRepositoryPort;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -34,10 +40,12 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class MenuService
         implements GetMenuUseCase,
@@ -49,6 +57,7 @@ public class MenuService
 
     private static final int PAST_WEEKS = 8;
     private static final int DAYS_A_WEEK = 7;
+    private static final LocalDate LAST_DAY = LocalDate.of(2999, 12, 31);
 
     private static final Comparator<Meal> IN_ORDER =
             Comparator.comparing(Meal::day).thenComparing(Meal::slot);
@@ -57,6 +66,7 @@ public class MenuService
     private final HouseholdRepositoryPort households;
     private final MealRepositoryPort meals;
     private final RecipeRepositoryPort recipes;
+    private final ListRecipeRepositoryPort listRecipes;
     private final ListEventPort events;
     private final Clock clock;
     private final ZoneId zone;
@@ -66,6 +76,7 @@ public class MenuService
             HouseholdRepositoryPort households,
             MealRepositoryPort meals,
             RecipeRepositoryPort recipes,
+            ListRecipeRepositoryPort listRecipes,
             ListEventPort events,
             Clock clock,
             ZoneId zone) {
@@ -73,6 +84,7 @@ public class MenuService
         this.households = households;
         this.meals = meals;
         this.recipes = recipes;
+        this.listRecipes = listRecipes;
         this.events = events;
         this.clock = clock;
         this.zone = zone;
@@ -227,12 +239,55 @@ public class MenuService
 
     private Menu view(UUID householdId, Week week) {
         List<Meal> found = inWeek(householdId, week);
-        Map<UUID, PlannedRecipe> planned = planned(householdId, found);
+        Instant now = clock.instant();
+        LocalDate today = today();
+        boolean current = week.equals(Week.of(today));
+        MealShoppings shoppings = shoppings(householdId, week, found, current);
+        Map<UUID, MealShopping> left =
+                current ? shoppings.unplanned(today, now.minus(Duration.ofDays(DAYS_A_WEEK))) : Map.of();
+        Map<UUID, PlannedRecipe> planned = recipes
+                .findPlanned(
+                        householdId,
+                        Stream.concat(found.stream().map(Meal::recipeId), left.keySet().stream())
+                                .distinct()
+                                .toList())
+                .stream()
+                .collect(Collectors.toMap(PlannedRecipe::id, Function.identity()));
         return new Menu(
                 week,
                 found.stream()
-                        .map(meal -> new PlannedMeal(meal, planned.get(meal.recipeId())))
+                        .map(meal -> new PlannedMeal(
+                                meal,
+                                planned.get(meal.recipeId()),
+                                shoppings.of(meal).orElse(null)))
+                        .toList(),
+                left.entrySet().stream()
+                        .map(entry -> unplanned(planned.get(entry.getKey()), entry.getValue()))
+                        .flatMap(Optional::stream)
+                        .sorted(Comparator.<UnplannedRecipe, String>comparing(recipe -> ArticleName.fold(recipe.name()))
+                                .thenComparing(UnplannedRecipe::recipeId))
                         .toList());
+    }
+
+    private MealShoppings shoppings(UUID householdId, Week week, List<Meal> found, boolean current) {
+        Set<UUID> listed = listRecipes.findListedRecipes(householdId);
+        Map<UUID, Instant> bought = listRecipes.findBoughtRecipes(
+                householdId, week.monday().minusWeeks(1).atStartOfDay(zone).toInstant());
+        Stream<UUID> eaten = current
+                ? bought.keySet().stream()
+                : found.stream().map(Meal::recipeId).filter(bought::containsKey);
+        Map<UUID, Cookings> cooked = recipes.countCookings(eaten.distinct().toList()).stream()
+                .collect(Collectors.toMap(Cookings::recipeId, Function.identity()));
+        LocalDate from = bought.values().stream()
+                .map(end -> LocalDate.ofInstant(end, zone))
+                .reduce(today(), (one, other) -> one.isBefore(other) ? one : other);
+        return new MealShoppings(listed, bought, cooked, meals.findMeals(householdId, from, LAST_DAY), zone);
+    }
+
+    private static Optional<UnplannedRecipe> unplanned(PlannedRecipe recipe, MealShopping shopping) {
+        return Optional.of(recipe)
+                .filter(found -> !found.removed())
+                .map(found -> new UnplannedRecipe(found.id(), found.name(), found.servings(), shopping));
     }
 
     private Map<UUID, PlannedRecipe> planned(UUID householdId, List<Meal> found) {

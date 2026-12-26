@@ -234,8 +234,15 @@ class RecipeControllerTest extends ControllerSupport {
                         20,
                         List.of(
                                 new ImportedIngredient(
-                                        "Riz", ARTICLE, Aisle.GROCERY, Unit.WEIGHT, Measure.WEIGHT, BigDecimal.TEN),
-                                new ImportedIngredient("Vin", null, null, Unit.VOLUME, Measure.VOLUME, null)),
+                                        "Riz",
+                                        ARTICLE,
+                                        Aisle.GROCERY,
+                                        Unit.WEIGHT,
+                                        Measure.WEIGHT,
+                                        BigDecimal.TEN,
+                                        null),
+                                new ImportedIngredient("Vin", null, null, Unit.VOLUME, Measure.VOLUME, null, null),
+                                new ImportedIngredient("Pois", null, null, Unit.PACK, Measure.PACK, null, "boîte")),
                         List.of("Cuire.")));
 
         send(session, "POST", "/recipes/imports", "{\"url\":\"https://example.org/r\"}")
@@ -251,6 +258,8 @@ class RecipeControllerTest extends ControllerSupport {
                 .andExpect(jsonPath("$.ingredients[1].articleId").doesNotExist())
                 .andExpect(jsonPath("$.ingredients[1].aisle").doesNotExist())
                 .andExpect(jsonPath("$.ingredients[1].amount").doesNotExist())
+                .andExpect(jsonPath("$.ingredients[1].packWord").doesNotExist())
+                .andExpect(jsonPath("$.ingredients[2].packWord").value("boîte"))
                 .andExpect(jsonPath("$.steps[0]").value("Cuire."));
     }
 

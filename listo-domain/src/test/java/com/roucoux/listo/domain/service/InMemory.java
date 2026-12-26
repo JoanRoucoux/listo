@@ -4,6 +4,7 @@ import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ArticleName;
 import com.roucoux.listo.domain.model.Cookings;
+import com.roucoux.listo.domain.model.Counting;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.Invitation;
 import com.roucoux.listo.domain.model.ListEvent;
@@ -45,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -417,6 +419,56 @@ final class InMemory
     }
 
     @Override
+    public void keepCountingOfFinished(UUID householdId, UUID articleId, Counting counting) {
+        List<ListItem> found = items.values().stream()
+                .filter(item -> item.articleId().equals(articleId) && item.boughtAs() == null)
+                .filter(item -> {
+                    ShoppingList list = lists.get(item.listId());
+                    return list.finishedAt() != null && belongs(list, householdId);
+                })
+                .toList();
+        found.forEach(item -> items.put(
+                item.id(),
+                new ListItem(
+                        item.id(),
+                        item.listId(),
+                        item.articleId(),
+                        item.quantity(),
+                        item.addedBy(),
+                        item.addedAt(),
+                        item.takenBy(),
+                        item.takenAt(),
+                        item.carried(),
+                        counting)));
+    }
+
+    @Override
+    public Set<UUID> findListedRecipes(UUID householdId) {
+        return lists.values().stream()
+                .filter(list ->
+                        list.finishedAt() == null && belongs(list, householdId) && !removed.containsKey(list.storeId()))
+                .flatMap(list -> findShares(list.id()).stream())
+                .map(Share::recipeId)
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    public Map<UUID, Instant> findBoughtRecipes(UUID householdId, Instant since) {
+        Map<UUID, Instant> bought = new LinkedHashMap<>();
+        lists.values().stream()
+                .filter(list -> list.finishedAt() != null && belongs(list, householdId))
+                .filter(list -> !list.finishedAt().isBefore(since))
+                .forEach(list -> findShares(list.id()).stream()
+                        .filter(share -> items.get(share.itemId()).isTaken())
+                        .filter(share -> listRecipes.containsKey(List.of(list.id(), share.recipeId())))
+                        .forEach(share -> bought.merge(
+                                share.recipeId(),
+                                list.finishedAt(),
+                                (one, other) -> one.isAfter(other) ? one : other)));
+        return bought;
+    }
+
+    @Override
     public void save(ListItem item) {
         items.put(item.id(), item);
     }
@@ -628,11 +680,6 @@ final class InMemory
         return meals.values().stream()
                 .anyMatch(meal -> meal.householdId().equals(householdId)
                         && meal.mutationId().equals(mutationId));
-    }
-
-    @Override
-    public boolean hasMealsOf(UUID householdId, UUID recipeId) {
-        return mealsOf(householdId).anyMatch(meal -> meal.recipeId().equals(recipeId));
     }
 
     @Override

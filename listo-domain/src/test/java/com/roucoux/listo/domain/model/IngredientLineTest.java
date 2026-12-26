@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class IngredientLineTest {
@@ -138,6 +139,29 @@ class IngredientLineTest {
                 assertThat(line.amount()).as(row).isEqualByComparingTo(new BigDecimal(cells[2]));
             }
         });
+    }
+
+    @Test
+    void exposesTheSingularWordOfAPack() {
+        Map.of(
+                        "2 boites de pois chiches", PackWord.BOITE,
+                        "1 boîte de maïs", PackWord.BOITE,
+                        "2 sachets de levure", PackWord.SACHET,
+                        "1 botte de radis", PackWord.BOTTE,
+                        "2 têtes d'ail", PackWord.TETE,
+                        "1 tete d'ail", PackWord.TETE,
+                        "2 pots de crème", PackWord.POT,
+                        "1 paquet de pâtes", PackWord.PAQUET,
+                        "2 bouteilles de cidre", PackWord.BOUTEILLE,
+                        "1 barquette de fraises", PackWord.BARQUETTE)
+                .forEach((text, word) -> assertThat(IngredientLine.parse(text))
+                        .as(text)
+                        .extracting(IngredientLine::measure, IngredientLine::packWord)
+                        .containsExactly(Measure.PACK, word));
+        assertThat(IngredientLine.parse("2 filets de poisson"))
+                .extracting(IngredientLine::measure, IngredientLine::packWord)
+                .containsExactly(Measure.PIECE, null);
+        assertThat(IngredientLine.parse("3 gousses d'ail").packWord()).isNull();
     }
 
     @Test

@@ -8,7 +8,9 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 final class ListBasket {
 
@@ -76,6 +78,16 @@ final class ListBasket {
 
     boolean changed() {
         return !kept().equals(before) || !shares.equals(sharesBefore);
+    }
+
+    boolean movedRecipes() {
+        Map<UUID, ListItem> kept = kept();
+        Set<UUID> before = sharesBefore.keySet().stream().map(Key::recipeId).collect(Collectors.toSet());
+        Set<UUID> after = shares.keySet().stream()
+                .filter(key -> kept.containsKey(key.itemId()))
+                .map(Key::recipeId)
+                .collect(Collectors.toSet());
+        return !before.equals(after);
     }
 
     void save(ShoppingListRepositoryPort lists, ListRecipeRepositoryPort listRecipes) {

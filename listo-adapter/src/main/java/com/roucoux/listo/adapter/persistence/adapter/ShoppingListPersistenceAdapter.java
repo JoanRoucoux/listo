@@ -6,9 +6,11 @@ import com.roucoux.listo.adapter.persistence.entity.ShoppingListEntity;
 import com.roucoux.listo.adapter.persistence.repository.AppliedMutationJpaRepository;
 import com.roucoux.listo.adapter.persistence.repository.ListItemJpaRepository;
 import com.roucoux.listo.adapter.persistence.repository.ShoppingListJpaRepository;
+import com.roucoux.listo.domain.model.Counting;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Shopping;
 import com.roucoux.listo.domain.model.ShoppingList;
+import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.domain.port.out.ShoppingListRepositoryPort;
 import java.time.Instant;
 import java.util.Collection;
@@ -108,7 +110,8 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                 found.addedAt(),
                 found.takenBy(),
                 found.takenAt(),
-                found.carried());
+                found.carried(),
+                found.unit() == null ? null : new Counting(Unit.ofCode(found.unit()), found.packWord()));
     }
 
     static ShoppingList toList(ShoppingListEntity found) {
@@ -122,6 +125,11 @@ class ShoppingListPersistenceAdapter implements ShoppingListRepositoryPort {
                 found.carried(),
                 found.carriedAgain(),
                 found.completeRecipes());
+    }
+
+    @Override
+    public void keepCountingOfFinished(UUID householdId, UUID articleId, Counting counting) {
+        items.keepCountingOfFinished(householdId, articleId, counting.unit().code(), counting.packWord());
     }
 
     @Override

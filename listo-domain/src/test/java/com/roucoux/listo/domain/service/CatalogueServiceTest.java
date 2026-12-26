@@ -9,6 +9,7 @@ import com.roucoux.listo.domain.exception.business.HouseholdMissingException;
 import com.roucoux.listo.domain.exception.business.InvalidNameException;
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.ArticleCorrection;
 import com.roucoux.listo.domain.model.IngredientDraft;
 import com.roucoux.listo.domain.model.ItemChange;
 import com.roucoux.listo.domain.model.ListAddition;
@@ -96,7 +97,8 @@ class CatalogueServiceTest {
     void correctsTheNameAndTheAisleAndKeepsTheRest() {
         Article soda = soda();
 
-        Article edited = world.catalogue.edit(alex, soda.id(), "  limonade ", Aisle.GROCERY);
+        Article edited =
+                world.catalogue.edit(alex, soda.id(), new ArticleCorrection("  limonade ", Aisle.GROCERY, null, null));
 
         assertThat(edited)
                 .isEqualTo(new Article(
@@ -108,10 +110,10 @@ class CatalogueServiceTest {
     void changesOnlyWhatIsGiven() {
         Article soda = soda();
 
-        assertThat(world.catalogue.edit(alex, soda.id(), null, Aisle.GROCERY))
+        assertThat(world.catalogue.edit(alex, soda.id(), new ArticleCorrection(null, Aisle.GROCERY, null, null)))
                 .extracting(Article::name, Article::aisle)
                 .containsExactly("Soda", Aisle.GROCERY);
-        assertThat(world.catalogue.edit(alex, soda.id(), "Cola", null))
+        assertThat(world.catalogue.edit(alex, soda.id(), new ArticleCorrection("Cola", null, null, null)))
                 .extracting(Article::name, Article::aisle)
                 .containsExactly("Cola", Aisle.GROCERY);
     }
@@ -120,7 +122,7 @@ class CatalogueServiceTest {
     void refusesANameThatAnotherArticleCarries() {
         Article soda = soda();
 
-        assertThatThrownBy(() -> world.catalogue.edit(alex, soda.id(), "LAÏT", null))
+        assertThatThrownBy(() -> world.catalogue.edit(alex, soda.id(), new ArticleCorrection("LAÏT", null, null, null)))
                 .isInstanceOf(ArticleExistsException.class);
         assertThat(names()).containsExactly("Lait", "Soda");
     }
@@ -129,7 +131,10 @@ class CatalogueServiceTest {
     void acceptsAnAccentOrACapitalCorrectedOnItsOwnName() {
         Article soda = soda();
 
-        assertThat(world.catalogue.edit(alex, soda.id(), "SODÀ", null).name()).isEqualTo("SODÀ");
+        assertThat(world.catalogue
+                        .edit(alex, soda.id(), new ArticleCorrection("SODÀ", null, null, null))
+                        .name())
+                .isEqualTo("SODÀ");
     }
 
     @Test
@@ -137,14 +142,18 @@ class CatalogueServiceTest {
         Article soda = soda();
         world.catalogue.removeArticle(alex, named("Lait").id());
 
-        assertThat(world.catalogue.edit(alex, soda.id(), "Lait", null).name()).isEqualTo("Lait");
+        assertThat(world.catalogue
+                        .edit(alex, soda.id(), new ArticleCorrection("Lait", null, null, null))
+                        .name())
+                .isEqualTo("Lait");
     }
 
     @Test
     void refusesANameThatFoldsToNothing() {
         Article soda = soda();
 
-        assertThatThrownBy(() -> world.catalogue.edit(alex, soda.id(), "\u0301", null))
+        assertThatThrownBy(
+                        () -> world.catalogue.edit(alex, soda.id(), new ArticleCorrection("\u0301", null, null, null)))
                 .isInstanceOf(InvalidNameException.class);
     }
 
@@ -157,7 +166,8 @@ class CatalogueServiceTest {
         world.store.save(foreign);
 
         for (UUID article : List.of(soda.id(), foreign.id(), UUID.randomUUID())) {
-            assertThatThrownBy(() -> world.catalogue.edit(alex, article, "Cola", null))
+            assertThatThrownBy(
+                            () -> world.catalogue.edit(alex, article, new ArticleCorrection("Cola", null, null, null)))
                     .isInstanceOf(ArticleNotFoundException.class);
         }
         assertThatThrownBy(() -> world.catalogue.removeArticle(alex, foreign.id()))
@@ -171,7 +181,8 @@ class CatalogueServiceTest {
         Scenario other = new Scenario();
         UUID sam = other.founder("Sam").member().id();
 
-        assertThatThrownBy(() -> other.catalogue.edit(sam, UUID.randomUUID(), "Cola", null))
+        assertThatThrownBy(() ->
+                        other.catalogue.edit(sam, UUID.randomUUID(), new ArticleCorrection("Cola", null, null, null)))
                 .isInstanceOf(HouseholdMissingException.class);
         assertThatThrownBy(() -> other.catalogue.removeArticle(sam, UUID.randomUUID()))
                 .isInstanceOf(HouseholdMissingException.class);
@@ -182,7 +193,7 @@ class CatalogueServiceTest {
         Article soda = soda();
         forgetEvents();
 
-        world.catalogue.edit(alex, soda.id(), "Cola", null);
+        world.catalogue.edit(alex, soda.id(), new ArticleCorrection("Cola", null, null, null));
         world.catalogue.removeArticle(alex, soda.id());
 
         assertThat(world.store.locks).containsExactly(soda.householdId(), soda.householdId());
@@ -206,7 +217,7 @@ class CatalogueServiceTest {
         Article soda = soda();
         forgetEvents();
 
-        world.catalogue.edit(alex, soda.id(), "soda", Aisle.DRINKS);
+        world.catalogue.edit(alex, soda.id(), new ArticleCorrection("soda", Aisle.DRINKS, null, null));
 
         assertThat(events()).isEmpty();
     }
@@ -223,7 +234,7 @@ class CatalogueServiceTest {
         long untouched = active(third.id()).revision();
         forgetEvents();
 
-        world.catalogue.edit(alex, soda.id(), "Cola", null);
+        world.catalogue.edit(alex, soda.id(), new ArticleCorrection("Cola", null, null, null));
 
         assertThat(events())
                 .containsExactly(
@@ -251,7 +262,7 @@ class CatalogueServiceTest {
         world.recipes.removeRecipe(alex, recipeWith(soda.id()).recipe().id());
         forgetEvents();
 
-        world.catalogue.edit(alex, soda.id(), "Cola", null);
+        world.catalogue.edit(alex, soda.id(), new ArticleCorrection("Cola", null, null, null));
 
         assertThat(events()).containsExactly(ListEvent.Type.CATALOGUE_CHANGED, ListEvent.Type.LIST_CHANGED);
     }
@@ -326,7 +337,7 @@ class CatalogueServiceTest {
         world.lists.take(alex, item, true);
         world.lists.finish(alex, active(firstStore()).id(), Set.of());
 
-        world.catalogue.edit(alex, named("Soda").id(), "Cola", null);
+        world.catalogue.edit(alex, named("Soda").id(), new ArticleCorrection("Cola", null, null, null));
 
         assertThat(world.history.pastLists(alex, null).getFirst().items())
                 .extracting(past -> past.article().name())

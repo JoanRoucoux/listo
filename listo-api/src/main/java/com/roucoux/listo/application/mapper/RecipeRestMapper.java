@@ -8,6 +8,7 @@ import com.roucoux.listo.domain.model.IngredientDraft;
 import com.roucoux.listo.domain.model.IngredientView;
 import com.roucoux.listo.domain.model.Measure;
 import com.roucoux.listo.domain.model.NewArticle;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.Recipe;
 import com.roucoux.listo.domain.model.RecipeDraft;
 import com.roucoux.listo.domain.model.RecipeLabel;
@@ -86,7 +87,10 @@ public class RecipeRestMapper {
                         : new NewArticle(
                                 article.getName(),
                                 Aisle.ofCode(article.getAisle().getValue()),
-                                Unit.ofCode(article.getUnit().getValue())),
+                                Unit.ofCode(article.getUnit().getValue()),
+                                article.getPackWord() == null
+                                        ? null
+                                        : PackWord.ofCode(article.getPackWord().getValue())),
                 Measure.ofCode(ingredient.getMeasure().getValue()),
                 ingredient.getAmount() == null ? null : BigDecimal.valueOf(ingredient.getAmount()));
     }
@@ -113,6 +117,9 @@ public class RecipeRestMapper {
             dto.setAisle(aisle(ingredient.aisle()));
         }
         dto.setAmount(amount(ingredient.amount()));
+        if (ingredient.packWord() != null) {
+            dto.setPackWord(com.roucoux.listo.generated.model.PackWord.fromValue(ingredient.packWord()));
+        }
         return dto;
     }
 

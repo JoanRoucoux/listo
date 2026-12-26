@@ -41,11 +41,6 @@ class MealPersistenceAdapter implements MealRepositoryPort {
     }
 
     @Override
-    public boolean hasMealsOf(UUID householdId, UUID recipeId) {
-        return meals.existsByHouseholdIdAndRecipeIdAndRemovedAtIsNull(householdId, recipeId);
-    }
-
-    @Override
     public List<LocalDate> findPlannedDaysBefore(UUID householdId, LocalDate before, int limit) {
         return meals.findDaysBefore(householdId, before, Limit.of(limit));
     }

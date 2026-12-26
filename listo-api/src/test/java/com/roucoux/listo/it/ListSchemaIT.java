@@ -28,10 +28,14 @@ class ListSchemaIT extends ApplicationSupport {
     }
 
     @Test
-    void startsEveryHouseholdWithAboutOneHundredAndTwentyArticles() {
+    void startsEveryHouseholdWithAboutOneHundredAndSeventyArticles() {
         List<Starter> starters = starters();
 
-        assertThat(starters).hasSizeBetween(110, 130);
+        assertThat(starters).hasSizeBetween(160, 175);
+        assertThat(starters).extracting(Starter::foldedName).doesNotHaveDuplicates();
+        assertThat(starters)
+                .extracting(Starter::name)
+                .contains("Coriandre", "Lait de coco", "Flocons d’avoine", "Échalotes", "Sauce soja", "Cabillaud");
         assertThat(starters).allSatisfy(starter -> {
             assertThat(starter.foldedName()).isEqualTo(ArticleName.fold(starter.name()));
             assertThat(ArticleName.normalize(starter.name())).isEqualTo(starter.name());
@@ -54,7 +58,7 @@ class ListSchemaIT extends ApplicationSupport {
                 default -> assertThat(starter.usual()).isEqualTo(1);
             }
             if (starter.unit().equals("pack")) {
-                assertThat(starter.packWord()).isIn("paquet", "botte", "boîte", "pot", "sachet", "tête");
+                assertThat(starter.packWord()).isIn("paquet", "botte", "boîte", "pot", "sachet", "tête", "bouteille");
             } else {
                 assertThat(starter.packWord()).isNull();
             }

@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roucoux.listo.domain.model.Aisle;
 import com.roucoux.listo.domain.model.Article;
+import com.roucoux.listo.domain.model.Counting;
 import com.roucoux.listo.domain.model.Household;
 import com.roucoux.listo.domain.model.ListItem;
+import com.roucoux.listo.domain.model.ListRecipe;
 import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.Share;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.model.Store;
 import com.roucoux.listo.domain.model.Unit;
@@ -15,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -32,7 +36,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     MemberPersistenceAdapter.class,
     HouseholdPersistenceAdapter.class,
     ArticlePersistenceAdapter.class,
-    ShoppingListPersistenceAdapter.class
+    ShoppingListPersistenceAdapter.class,
+    ListRecipePersistenceAdapter.class
 })
 class ListPersistenceIT {
 
@@ -58,7 +63,108 @@ class ListPersistenceIT {
     private ShoppingListPersistenceAdapter lists;
 
     @Autowired
+    private ListRecipePersistenceAdapter listRecipes;
+
+    @Autowired
     private TestEntityManager entities;
+
+    private ListItem line(ShoppingList list, Article article, Member member, UUID recipe, boolean taken) {
+        ListItem item = ListItem.create(list.id(), article.id(), 75, member.id(), NOW);
+        lists.save(taken ? item.takenBy(member.id(), NOW) : item);
+        if (recipe != null) {
+            listRecipes.saveShare(new Share(item.id(), recipe, 75));
+            listRecipes.saveListRecipe(list.id(), new ListRecipe(recipe, null, 4, NOW));
+        }
+        return item;
+    }
+
+    private ShoppingList opened(Store store, Instant finishedAt) {
+        ShoppingList list = ShoppingList.open(store.id(), NOW);
+        if (finishedAt != null) {
+            list = list.finished(finishedAt, 0, 0, 0);
+        }
+        lists.save(list);
+        return list;
+    }
+
+    @Test
+    void stampsTheUnitOnTheLinesOfFinishedListsOfOneHouseholdOnce() {
+        Store market = household();
+        Store elsewhere = household();
+        Member alex = member(market.householdId());
+        Article cider = article(market.householdId(), "Cidre");
+        ShoppingList past = opened(market, NOW);
+        ShoppingList active = opened(market, null);
+        ListItem bought = line(past, cider, alex, null, true);
+        ListItem open = line(active, cider, alex, null, false);
+
+        lists.keepCountingOfFinished(elsewhere.householdId(), cider.id(), new Counting(Unit.VOLUME, null));
+        assertThat(lists.findItems(past.id())).extracting(ListItem::boughtAs).containsOnlyNulls();
+
+        lists.keepCountingOfFinished(market.householdId(), cider.id(), new Counting(Unit.PACK, "bouteille"));
+        lists.keepCountingOfFinished(market.householdId(), cider.id(), new Counting(Unit.PIECE, null));
+
+        assertThat(lists.findTakenItems(List.of(past.id())))
+                .extracting(ListItem::id, ListItem::boughtAs)
+                .containsExactly(Tuple.tuple(bought.id(), new Counting(Unit.PACK, "bouteille")));
+        assertThat(lists.findItems(active.id()))
+                .extracting(ListItem::id, ListItem::boughtAs)
+                .containsExactly(Tuple.tuple(open.id(), null));
+
+        lists.save(lists.findItems(past.id()).getFirst().withQuantity(10));
+        entities.flush();
+        entities.clear();
+        assertThat(lists.findItems(past.id()))
+                .extracting(ListItem::boughtAs)
+                .containsExactly(new Counting(Unit.PACK, "bouteille"));
+    }
+
+    @Test
+    void findsTheRecipesListedInTheStoresThatAreThere() {
+        Store market = household();
+        Store lidl = store(market.householdId(), "Lidl", NOW.plusSeconds(1), List.of());
+        Store gone = store(market.householdId(), "Biocoop", NOW.plusSeconds(2), List.of());
+        Member alex = member(market.householdId());
+        Article cider = article(market.householdId(), "Cidre");
+        UUID here = UUID.randomUUID();
+        UUID there = UUID.randomUUID();
+        UUID lost = UUID.randomUUID();
+        UUID archived = UUID.randomUUID();
+        line(opened(market, null), cider, alex, here, true);
+        line(opened(lidl, null), cider, alex, there, false);
+        line(opened(gone, null), cider, alex, lost, false);
+        line(opened(market, NOW), cider, alex, archived, true);
+        households.remove(gone.id(), NOW);
+        entities.flush();
+        entities.clear();
+
+        assertThat(listRecipes.findListedRecipes(market.householdId())).containsExactlyInAnyOrder(here, there);
+        assertThat(listRecipes.findListedRecipes(household().householdId())).isEmpty();
+    }
+
+    @Test
+    void findsWhenEachRecipeWasLastBought() {
+        Store market = household();
+        Member alex = member(market.householdId());
+        Article cider = article(market.householdId(), "Cidre");
+        UUID soup = UUID.randomUUID();
+        UUID left = UUID.randomUUID();
+        UUID old = UUID.randomUUID();
+        UUID open = UUID.randomUUID();
+        Instant since = NOW.minusSeconds(100);
+        line(opened(market, since), cider, alex, soup, true);
+        line(opened(market, NOW), cider, alex, soup, true);
+        line(opened(market, NOW.plusSeconds(100)), cider, alex, soup, false);
+        line(opened(market, NOW), cider, alex, left, false);
+        line(opened(market, since.minusSeconds(1)), cider, alex, old, true);
+        line(opened(market, null), cider, alex, open, true);
+        entities.flush();
+        entities.clear();
+
+        assertThat(listRecipes.findBoughtRecipes(market.householdId(), since)).containsExactly(Map.entry(soup, NOW));
+        assertThat(listRecipes.findBoughtRecipes(household().householdId(), since))
+                .isEmpty();
+    }
 
     @Test
     void copiesTheStarterCatalogueMostUsedFirstThenByName() {

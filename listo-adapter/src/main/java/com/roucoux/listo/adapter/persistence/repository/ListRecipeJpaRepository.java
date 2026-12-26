@@ -22,6 +22,28 @@ public interface ListRecipeJpaRepository extends JpaRepository<ListRecipeEntity,
             """)
     List<Named> findNamed(@Param("listId") UUID listId);
 
+    record Bought(UUID recipeId, Instant finishedAt) {}
+
+    @Query("""
+            select distinct r.recipeId
+            from ListItemRecipeEntity r, ListItemEntity i, ShoppingListEntity l, StoreEntity s
+            where i.id = r.itemId and l.id = i.listId and s.id = l.storeId
+                and s.householdId = :householdId and s.removedAt is null and l.finishedAt is null
+            """)
+    List<UUID> findListed(@Param("householdId") UUID householdId);
+
+    @Query("""
+            select new com.roucoux.listo.adapter.persistence.repository.ListRecipeJpaRepository$Bought(
+                r.recipeId, max(l.finishedAt))
+            from ListItemRecipeEntity r, ListItemEntity i, ShoppingListEntity l, StoreEntity s,
+                ListRecipeEntity lr
+            where i.id = r.itemId and l.id = i.listId and s.id = l.storeId
+                and lr.listId = l.id and lr.recipeId = r.recipeId
+                and s.householdId = :householdId and i.takenAt is not null and l.finishedAt >= :since
+            group by r.recipeId
+            """)
+    List<Bought> findBought(@Param("householdId") UUID householdId, @Param("since") Instant since);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from ListRecipeEntity l where l.listId = :listId and l.recipeId = :recipeId")
     void deleteOne(@Param("listId") UUID listId, @Param("recipeId") UUID recipeId);

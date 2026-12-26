@@ -6,6 +6,7 @@ import com.roucoux.listo.domain.model.ImportedIngredient;
 import com.roucoux.listo.domain.model.ImportedRecipe;
 import com.roucoux.listo.domain.model.IngredientLine;
 import com.roucoux.listo.domain.model.Measure;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.ScrapedRecipe;
 import com.roucoux.listo.domain.model.Unit;
 import com.roucoux.listo.domain.port.in.ImportRecipeUseCase;
@@ -76,11 +77,22 @@ public class RecipeImportService implements ImportRecipeUseCase {
                         recognition.aisle(line.name()).orElse(null),
                         unitFor(line.measure()),
                         line.measure(),
-                        amount));
+                        amount,
+                        wordFor(line)));
     }
 
     private static ImportedIngredient recognised(Article article, Measure measure, BigDecimal amount) {
-        return new ImportedIngredient(article.name(), article.id(), article.aisle(), article.unit(), measure, amount);
+        return new ImportedIngredient(
+                article.name(), article.id(), article.aisle(), article.unit(), measure, amount, article.packWord());
+    }
+
+    private static String wordFor(IngredientLine line) {
+        if (unitFor(line.measure()) != Unit.PACK) {
+            return null;
+        }
+        return line.packWord() == null
+                ? PackWord.PAQUET.code()
+                : line.packWord().code();
     }
 
     private static Unit unitFor(Measure measure) {

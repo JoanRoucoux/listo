@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record IngredientLine(String name, Measure measure, BigDecimal amount) {
+public record IngredientLine(String name, Measure measure, BigDecimal amount, PackWord packWord) {
 
     public static final int MAX_NAME = 60;
 
@@ -119,12 +119,19 @@ public record IngredientLine(String name, Measure measure, BigDecimal amount) {
             unit("cuillères?|cuillerées?", Measure.TABLESPOON, "1"),
             unit("gousses?", Measure.CLOVE, "1"),
             unit("pincées?", Measure.PINCH, "1"),
-            unit("boîtes?|boites?|sachets?|bottes?|têtes?|tetes?|pots?|paquets?", Measure.PACK, "1"),
+            pack("boîtes?|boites?", PackWord.BOITE),
+            pack("sachets?", PackWord.SACHET),
+            pack("bottes?", PackWord.BOTTE),
+            pack("têtes?|tetes?", PackWord.TETE),
+            pack("pots?", PackWord.POT),
+            pack("paquets?", PackWord.PAQUET),
+            pack("bouteilles?", PackWord.BOUTEILLE),
+            pack("barquettes?", PackWord.BARQUETTE),
             unit("tranches?|feuilles?|brins?", Measure.PIECE, "1"));
 
     private static final Pattern BARE_PINCH = pattern("^pincées?" + END);
 
-    private record Unit(Pattern pattern, Measure measure, BigDecimal factor) {}
+    private record Unit(Pattern pattern, Measure measure, BigDecimal factor, PackWord packWord) {}
 
     public static List<IngredientLine> parseAll(String text) {
         IngredientLine first = parse(text);
@@ -187,11 +194,13 @@ public record IngredientLine(String name, Measure measure, BigDecimal amount) {
         }
         rest = ARTICLE.matcher(rest).replaceFirst("");
         Measure measure = Measure.PIECE;
+        PackWord packWord = null;
         if (amount != null) {
             for (Unit unit : UNITS) {
                 Matcher found = unit.pattern().matcher(rest);
                 if (found.find()) {
                     measure = unit.measure();
+                    packWord = unit.packWord();
                     amount = amount.multiply(unit.factor());
                     rest = rest.substring(found.end()).strip();
                     if (unit.factor().equals(KILO)) {
@@ -218,11 +227,11 @@ public record IngredientLine(String name, Measure measure, BigDecimal amount) {
         if (name.isEmpty()) {
             return whole(whole, amount == null ? null : BigDecimal.ONE);
         }
-        return new IngredientLine(name, measure, bounded(amount));
+        return new IngredientLine(name, measure, bounded(amount), packWord);
     }
 
     private static IngredientLine whole(String text, BigDecimal amount) {
-        return new IngredientLine(capitalized(text), Measure.PIECE, amount);
+        return new IngredientLine(capitalized(text), Measure.PIECE, amount, null);
     }
 
     private static String clean(String text) {
@@ -304,7 +313,11 @@ public record IngredientLine(String name, Measure measure, BigDecimal amount) {
     }
 
     private static Unit unit(String words, Measure measure, String factor) {
-        return new Unit(pattern("^(?:" + words + ")" + END), measure, new BigDecimal(factor));
+        return new Unit(pattern("^(?:" + words + ")" + END), measure, new BigDecimal(factor), null);
+    }
+
+    private static Unit pack(String words, PackWord packWord) {
+        return new Unit(pattern("^(?:" + words + ")" + END), Measure.PACK, BigDecimal.ONE, packWord);
     }
 
     private static Pattern pattern(String regex) {

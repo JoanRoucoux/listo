@@ -13,11 +13,13 @@ import com.roucoux.listo.domain.exception.business.MealNotFoundException;
 import com.roucoux.listo.domain.exception.business.SlotTakenException;
 import com.roucoux.listo.domain.model.Meal;
 import com.roucoux.listo.domain.model.MealPlan;
+import com.roucoux.listo.domain.model.MealShopping;
 import com.roucoux.listo.domain.model.MealSlot;
 import com.roucoux.listo.domain.model.Menu;
 import com.roucoux.listo.domain.model.PastWeek;
 import com.roucoux.listo.domain.model.PlannedMeal;
 import com.roucoux.listo.domain.model.PlannedRecipe;
+import com.roucoux.listo.domain.model.UnplannedRecipe;
 import com.roucoux.listo.domain.model.Week;
 import java.time.LocalDate;
 import java.util.List;
@@ -64,7 +66,10 @@ class MenuControllerTest extends ControllerSupport {
                 null,
                 null);
         PlannedRecipe soup = new PlannedRecipe(RECIPE, "Soupe", 4, true);
-        return new Menu(new Week(MONDAY), List.of(new PlannedMeal(cooked, soup), new PlannedMeal(planned, soup)));
+        return new Menu(
+                new Week(MONDAY),
+                List.of(new PlannedMeal(cooked, soup, null), new PlannedMeal(planned, soup, MealShopping.LISTED)),
+                List.of(new UnplannedRecipe(RECIPE, "Riz", 2, MealShopping.BOUGHT)));
     }
 
     @Test
@@ -85,7 +90,13 @@ class MenuControllerTest extends ControllerSupport {
                 .andExpect(jsonPath("$.meals[0].cookedAt").value("2026-12-22T10:00:00Z"))
                 .andExpect(jsonPath("$.meals[1].day").value("2027-01-03"))
                 .andExpect(jsonPath("$.meals[1].slot").value("evening"))
-                .andExpect(jsonPath("$.meals[1].cookedAt").doesNotExist());
+                .andExpect(jsonPath("$.meals[1].cookedAt").doesNotExist())
+                .andExpect(jsonPath("$.meals[0].shopping").doesNotExist())
+                .andExpect(jsonPath("$.meals[1].shopping").value("listed"))
+                .andExpect(jsonPath("$.unplanned[0].recipeId").value(RECIPE.toString()))
+                .andExpect(jsonPath("$.unplanned[0].name").value("Riz"))
+                .andExpect(jsonPath("$.unplanned[0].servings").value(2))
+                .andExpect(jsonPath("$.unplanned[0].shopping").value("bought"));
     }
 
     @Test

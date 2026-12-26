@@ -4,6 +4,7 @@ import com.roucoux.listo.domain.model.Article;
 import com.roucoux.listo.domain.model.ListEvent;
 import com.roucoux.listo.domain.model.ListItem;
 import com.roucoux.listo.domain.model.Member;
+import com.roucoux.listo.domain.model.PackWord;
 import com.roucoux.listo.domain.model.ShoppingList;
 import com.roucoux.listo.domain.port.out.ArticleRepositoryPort;
 import com.roucoux.listo.domain.port.out.ListEventPort;
@@ -34,10 +35,11 @@ final class CatalogueChanges {
         this.clock = clock;
     }
 
-    Optional<Article> bringBack(Member author, Article wanted, UUID storeToldAlready) {
+    Optional<Article> bringBack(Member author, Article wanted, PackWord word, UUID storeToldAlready) {
         return articles.findRemovedArticle(author.householdId(), wanted.name(), wanted.unit())
                 .map(removed -> {
-                    Article back = removed.corrected(wanted.name(), wanted.aisle());
+                    Article back =
+                            removed.corrected(wanted.name(), wanted.aisle()).recounted(null, word);
                     articles.restoreArticle(back.id());
                     articles.save(back);
                     if (!back.equals(removed)) {

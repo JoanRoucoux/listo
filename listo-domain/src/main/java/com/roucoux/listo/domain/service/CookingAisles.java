@@ -12,7 +12,7 @@ final class CookingAisles {
 
     private static final Set<String> FROZEN = Set.of("surgele", "surgelee", "congele", "congelee");
 
-    private static final Set<String> DRIED = Set.of("moulu", "moulue", "seche", "sechee", "sec");
+    static final Set<String> DRIED = Set.of("moulu", "moulue", "seche", "sechee", "sec");
 
     private static final Set<String> LINKS = Set.of("de", "d");
 

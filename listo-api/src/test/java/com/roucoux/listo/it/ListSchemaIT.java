@@ -28,14 +28,22 @@ class ListSchemaIT extends ApplicationSupport {
     }
 
     @Test
-    void startsEveryHouseholdWithAboutOneHundredAndSeventyArticles() {
+    void startsEveryHouseholdWithAboutOneHundredAndEightyArticles() {
         List<Starter> starters = starters();
 
-        assertThat(starters).hasSizeBetween(160, 175);
+        assertThat(starters).hasSizeBetween(175, 190);
         assertThat(starters).extracting(Starter::foldedName).doesNotHaveDuplicates();
         assertThat(starters)
                 .extracting(Starter::name)
-                .contains("Coriandre", "Lait de coco", "Flocons d’avoine", "Échalotes", "Sauce soja", "Cabillaud");
+                .contains(
+                        "Coriandre",
+                        "Lait de coco",
+                        "Flocons d’avoine",
+                        "Échalotes",
+                        "Sauce soja",
+                        "Cabillaud",
+                        "Coquillettes",
+                        "Gnocchis");
         assertThat(starters).allSatisfy(starter -> {
             assertThat(starter.foldedName()).isEqualTo(ArticleName.fold(starter.name()));
             assertThat(ArticleName.normalize(starter.name())).isEqualTo(starter.name());

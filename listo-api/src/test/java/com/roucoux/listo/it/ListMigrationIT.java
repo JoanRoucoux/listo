@@ -93,7 +93,7 @@ class ListMigrationIT {
                             .single())
                     .isEqualTo(1);
 
-            liquibase.rollback(10, new Contexts().toString());
+            liquibase.rollback(11, new Contexts().toString());
 
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_name in ('recipe',"
                                     + " 'recipe_ingredient', 'recipe_step', 'cooking', 'list_recipe',"
@@ -203,10 +203,10 @@ class ListMigrationIT {
                                 .param(household)
                                 .query(Integer.class)
                                 .single())
-                        .isEqualTo(48);
+                        .isEqualTo(62);
             }
 
-            liquibase.rollback(2, new Contexts().toString());
+            liquibase.rollback(3, new Contexts().toString());
 
             assertThat(jdbc.sql("select count(*) from starter_article where folded_name = 'lait de coco'")
                             .query(Integer.class)
@@ -217,6 +217,53 @@ class ListMigrationIT {
                             .query(Integer.class)
                             .single())
                     .isZero();
+        }
+    }
+
+    @Test
+    void addsThePastaExceptTheOnesAHouseholdAlreadyNamed() throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Liquibase liquibase = new Liquibase(
+                        "db/changelog/changelog-master.xml",
+                        new ClassLoaderResourceAccessor(),
+                        new JdbcConnection(connection))) {
+            JdbcClient jdbc = JdbcClient.create(new SingleConnectionDataSource(connection, true));
+            liquibase.dropAll();
+            liquibase.update(14, new Contexts().toString());
+            UUID household = UUID.randomUUID();
+            jdbc.sql("insert into household values (?, 'Maison', now())")
+                    .param(household)
+                    .update();
+            for (String name : List.of("spaghetti", "penne")) {
+                jdbc.sql("insert into article (id, household_id, name, folded_name, aisle, unit, pack_word,"
+                                + " usual_quantity, uses) values (?, ?, ?, ?, 'grocery', 'pack', 'paquet', 1, 3)")
+                        .params(UUID.randomUUID(), household, name, name)
+                        .update();
+            }
+            connection.commit();
+
+            liquibase.update(new Contexts(), new LabelExpression());
+
+            assertThat(jdbc.sql("select folded_name from article where household_id = ?")
+                            .param(household)
+                            .query(String.class)
+                            .list())
+                    .containsExactlyInAnyOrder(
+                            "spaghetti",
+                            "penne",
+                            "coquillettes",
+                            "macaronis",
+                            "fusilli",
+                            "torsades",
+                            "tagliatelles",
+                            "farfalles",
+                            "plaques de lasagnes",
+                            "vermicelles",
+                            "nouilles",
+                            "gnocchis",
+                            "raviolis",
+                            "tortellinis");
         }
     }
 }
